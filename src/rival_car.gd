@@ -79,6 +79,7 @@ func _build_visual() -> void:
 		imported_model.scale = Vector3.ONE * 2.05
 		imported_model.position = Vector3(0.0, 0.05, 0.0)
 		add_child(imported_model)
+		_add_night_lights()
 		return
 	var paint := _material(Color("#23c7d9"), Color("#0a7080"))
 	var dark := _material(Color("#071520"), Color("#102d43"))
@@ -103,6 +104,21 @@ func _build_visual() -> void:
 			wheel.rotation.z = PI * 0.5
 			wheel.material_override = rubber
 			add_child(wheel)
+	_add_night_lights()
+
+
+func _add_night_lights() -> void:
+	var rear_material := _material(Color("#a80823"), Color("#ff173f"))
+	for x_pos in [-0.56, 0.56]:
+		_add_box(Vector3(0.3, 0.075, 0.035), Vector3(x_pos, 0.73, 2.07), rear_material)
+		var headlight := SpotLight3D.new()
+		headlight.position = Vector3(x_pos, 0.78, -2.02)
+		headlight.light_color = Color("#d8f4ff")
+		headlight.light_energy = 3.6
+		headlight.spot_range = 24.0
+		headlight.spot_angle = 28.0
+		headlight.shadow_enabled = false
+		add_child(headlight)
 
 
 func _add_box(size: Vector3, position_value: Vector3, material: Material) -> void:

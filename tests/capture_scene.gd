@@ -20,7 +20,11 @@ func _capture() -> void:
 	var rain = scene.get("rain_particles")
 	if rain is GPUParticles3D:
 		rain.visible = false
-	for frame in range(45):
+	Input.action_press("accelerate")
+	for frame in range(42):
+		await physics_frame
+	Input.action_release("accelerate")
+	for frame in range(12):
 		await process_frame
 	RenderingServer.force_sync()
 	await process_frame

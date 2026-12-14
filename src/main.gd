@@ -3,6 +3,8 @@ extends Node3D
 const PlayerCarScript = preload("res://src/player_car.gd")
 const RivalCarScript = preload("res://src/rival_car.gd")
 const MinimapScript = preload("res://src/minimap.gd")
+const ConvenienceStoreScene = preload("res://assets/buildings/japanese_convenience_store.glb")
+const CityBuildingScene = preload("res://assets/buildings/japanese_city_building.glb")
 const SAVE_PATH := "user://midnight_shoto_save.json"
 
 const ROAD_POSITIONS := [-80.0, -40.0, 0.0, 40.0, 80.0]
@@ -35,6 +37,7 @@ var race_route: Array[Vector3] = [
 var hud_level: Label
 var hud_cash: Label
 var hud_speed: Label
+var hud_drivetrain: Label
 var hud_objective: Label
 var prompt_label: Label
 var countdown_label: Label
@@ -108,6 +111,13 @@ func _register_inputs() -> void:
 	_add_key_action("handbrake", [KEY_SPACE])
 	_add_key_action("interact", [KEY_E])
 	_add_key_action("toggle_rain", [KEY_R])
+	_add_joypad_motion_action("accelerate", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_joypad_motion_action("brake", JOY_AXIS_TRIGGER_LEFT, 1.0)
+	_add_joypad_motion_action("steer_left", JOY_AXIS_LEFT_X, -1.0)
+	_add_joypad_motion_action("steer_right", JOY_AXIS_LEFT_X, 1.0)
+	_add_joypad_button_action("handbrake", JOY_BUTTON_A)
+	_add_joypad_button_action("interact", JOY_BUTTON_X)
+	_add_joypad_button_action("toggle_rain", JOY_BUTTON_Y)
 
 
 func _add_key_action(action_name: String, keys: Array) -> void:
@@ -119,6 +129,19 @@ func _add_key_action(action_name: String, keys: Array) -> void:
 		InputMap.action_add_event(action_name, key_event)
 
 
+func _add_joypad_motion_action(action_name: String, axis: JoyAxis, axis_value: float) -> void:
+	var motion_event := InputEventJoypadMotion.new()
+	motion_event.axis = axis
+	motion_event.axis_value = axis_value
+	InputMap.action_add_event(action_name, motion_event)
+
+
+func _add_joypad_button_action(action_name: String, button: JoyButton) -> void:
+	var button_event := InputEventJoypadButton.new()
+	button_event.button_index = button
+	InputMap.action_add_event(action_name, button_event)
+
+
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
 	var environment := Environment.new()
@@ -126,7 +149,7 @@ func _build_environment() -> void:
 	environment.background_color = Color("#030510")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#51618e")
-	environment.ambient_light_energy = 0.88
+	environment.ambient_light_energy = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.glow_enabled = true
@@ -155,7 +178,7 @@ func _build_environment() -> void:
 	environment.volumetric_fog_emission = Color("#09101e")
 	environment.volumetric_fog_emission_energy = 0.35
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.08
+	environment.adjustment_brightness = 1.12
 	environment.adjustment_contrast = 1.08
 	environment.adjustment_saturation = 0.92
 	world_environment.environment = environment
@@ -213,6 +236,30 @@ func _build_city_blocks(world: Node3D) -> void:
 	var block_index := 0
 	for center_x in BLOCK_CENTERS:
 		for center_z in BLOCK_CENTERS:
+			if center_x == 20.0 and center_z == -20.0:
+				_add_detailed_building(
+					world,
+					ConvenienceStoreScene,
+					"MidorimartDetailedBuilding",
+					Vector3(center_x, 9.85, center_z),
+					10.2,
+					0.0,
+					Vector3(19.6, 19.5, 19.5)
+				)
+				block_index += 1
+				continue
+			if center_x == -20.0 and center_z == -20.0:
+				_add_detailed_building(
+					world,
+					CityBuildingScene,
+					"KandaDetailedBuilding",
+					Vector3(center_x, 10.95, center_z - 4.8),
+					11.5,
+					PI,
+					Vector3(10.4, 21.4, 7.3)
+				)
+				block_index += 1
+				continue
 			var height := randf_range(8.0, 26.0)
 			var width := randf_range(22.0, 27.0)
 			var depth := randf_range(22.0, 27.0)
@@ -248,6 +295,44 @@ func _build_city_blocks(world: Node3D) -> void:
 			wall_sign.outline_modulate = Color("#090b14")
 			body.add_child(wall_sign)
 			block_index += 1
+
+
+func _add_detailed_building(
+	world: Node3D,
+	scene: PackedScene,
+	building_name: String,
+	position: Vector3,
+	uniform_scale: float,
+	yaw: float,
+	collision_size: Vector3
+) -> void:
+	var lot := Node3D.new()
+	lot.name = building_name
+	lot.position = position
+	world.add_child(lot)
+
+	var model := scene.instantiate() as Node3D
+	model.name = "ArchitectureModel"
+	model.scale = Vector3.ONE * uniform_scale
+	model.rotation.y = yaw
+	lot.add_child(model)
+
+	var collision_body := StaticBody3D.new()
+	collision_body.name = "BuildingCollision"
+	lot.add_child(collision_body)
+	var collision_shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = collision_size
+	collision_shape.shape = box_shape
+	collision_body.add_child(collision_shape)
+
+	var foundation_material := _concrete_material(Color("#4a4b50"))
+	_add_box_mesh(
+		world,
+		Vector3(max(collision_size.x + 4.0, 15.0), 0.18, max(collision_size.z + 4.0, 15.0)),
+		Vector3(position.x, 0.07, position.z),
+		foundation_material
+	)
 
 
 func _build_windows(building: Node3D, width: float, height: float, depth: float) -> void:
@@ -548,6 +633,12 @@ func _build_ui() -> void:
 	hud_speed.position = Vector2(-300, -90)
 	hud_speed.size = Vector2(270, 60)
 	layer.add_child(hud_speed)
+	hud_drivetrain = _label("N  •  0900 RPM", 16, Color("#8cead8"))
+	hud_drivetrain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_drivetrain.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	hud_drivetrain.position = Vector2(-300, -53)
+	hud_drivetrain.size = Vector2(270, 34)
+	layer.add_child(hud_drivetrain)
 
 	var objective_panel := PanelContainer.new()
 	objective_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -724,6 +815,9 @@ func _update_hud() -> void:
 func _on_speed_updated(kmh: int) -> void:
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d km/h" % kmh
+	if is_instance_valid(hud_drivetrain):
+		var gear_text := "R" if player.displayed_gear < 0 else ("N" if player.displayed_gear == 0 else str(player.displayed_gear))
+		hud_drivetrain.text = "%s  •  %04d RPM" % [gear_text, player.displayed_rpm]
 
 
 func _update_nearby_location() -> void:

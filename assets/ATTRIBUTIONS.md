@@ -37,3 +37,23 @@ Los modelos de esta carpeta se distribuyen bajo **CC0 1.0 Universal**. No requie
 - Licencia: https://creativecommons.org/publicdomain/zero/1.0/
 - Uso: material PBR de concreto (color, normal OpenGL y rugosidad, resolución 1K).
 - Descargado: 14 de diciembre de 2026.
+
+## Japanese Convenience Store
+
+- Archivo local: `buildings/japanese_convenience_store.glb`
+- Autor/fuente: Mint
+- Página: https://mint.gg/free-3d-models/japanese-convenience-store
+- Licencia: https://creativecommons.org/publicdomain/zero/1.0/
+- Datos publicados: GLB con texturas PBR incrustadas, 19.652 triángulos.
+- Uso: hito urbano con tienda, departamentos, balcones y máquinas expendedoras.
+- Descargado: 14 de diciembre de 2026.
+
+## Japanese City Building
+
+- Archivo local: `buildings/japanese_city_building.glb`
+- Autor/fuente: Mint
+- Página: https://mint.gg/free-3d-models/japanese-city-building
+- Licencia: https://creativecommons.org/publicdomain/zero/1.0/
+- Datos publicados: GLB con texturas PBR incrustadas, 19.490 triángulos.
+- Uso: edificio urbano estrecho y detallado para romper la silueta procedural del distrito.
+- Descargado: 14 de diciembre de 2026.

@@ -11,12 +11,16 @@ var braking := 25.0
 var rolling_drag := 7.0
 var turn_speed := 1.9
 var grip := 1.0
+var displayed_gear := 0
+var displayed_rpm := 900
 
 var _wheel_pivots: Array[Node3D] = []
 var _wheel_meshes: Array[MeshInstance3D] = []
 var _last_safe_transform := Transform3D.IDENTITY
 var _model_root: Node3D
 var _camera: Camera3D
+var _taillight_material: StandardMaterial3D
+var _rear_glow: OmniLight3D
 
 
 func _ready() -> void:
@@ -95,6 +99,8 @@ func _physics_process(delta: float) -> void:
 
 	_update_wheels(delta, steer_input)
 	_update_camera_and_body(delta, steer_input, throttle, speed_ratio)
+	_update_drivetrain_display(delta)
+	_update_brake_lights(throttle < -0.05 or handbrake)
 	speed_updated.emit(int(round(abs(current_speed) * 4.65)))
 
 
@@ -120,6 +126,7 @@ func _build_car_visual() -> void:
 		imported_model.position = Vector3(0.0, 0.04, 0.0)
 		model.add_child(imported_model)
 		_add_headlights(model)
+		_add_taillights(model)
 		return
 
 	var paint := _material(Color("#d8214d"), 0.28)
@@ -162,6 +169,7 @@ func _build_car_visual() -> void:
 				_wheel_pivots.append(pivot)
 
 	_add_headlights(model)
+	_add_taillights(model)
 
 
 func _add_headlights(model: Node3D) -> void:
@@ -174,6 +182,20 @@ func _add_headlights(model: Node3D) -> void:
 		light.spot_angle = 30.0
 		light.shadow_enabled = true
 		model.add_child(light)
+
+
+func _add_taillights(model: Node3D) -> void:
+	_taillight_material = _material(Color("#a80823"), 0.22, Color("#ff173f"))
+	for x_pos in [-0.57, 0.57]:
+		_add_box(model, Vector3(0.3, 0.075, 0.035), Vector3(x_pos, 0.73, 2.105), _taillight_material)
+	_rear_glow = OmniLight3D.new()
+	_rear_glow.name = "RearLightGlow"
+	_rear_glow.position = Vector3(0.0, 0.64, 2.18)
+	_rear_glow.light_color = Color("#ff173f")
+	_rear_glow.light_energy = 0.24
+	_rear_glow.omni_range = 2.9
+	_rear_glow.shadow_enabled = false
+	model.add_child(_rear_glow)
 
 
 func _build_camera() -> void:
@@ -207,6 +229,32 @@ func _update_camera_and_body(delta: float, steer_input: float, throttle: float, 
 		var target_pitch := -throttle * speed_ratio * 0.018
 		_model_root.rotation.z = lerp(_model_root.rotation.z, target_roll, min(delta * 5.0, 1.0))
 		_model_root.rotation.x = lerp(_model_root.rotation.x, target_pitch, min(delta * 4.0, 1.0))
+
+
+func _update_drivetrain_display(delta: float) -> void:
+	if current_speed < -0.4:
+		displayed_gear = -1
+		displayed_rpm = int(lerp(float(displayed_rpm), 2200.0 + abs(current_speed) * 220.0, min(delta * 8.0, 1.0)))
+		return
+	if current_speed < 0.45:
+		displayed_gear = 0
+		displayed_rpm = int(lerp(float(displayed_rpm), 900.0, min(delta * 6.0, 1.0)))
+		return
+	var kmh := current_speed * 4.65
+	var shift_points := [0.0, 31.0, 61.0, 94.0, 126.0, 165.0]
+	displayed_gear = clamp(int(floor(kmh / 31.5)) + 1, 1, 5)
+	var gear_start: float = shift_points[displayed_gear - 1]
+	var gear_end: float = shift_points[displayed_gear]
+	var gear_progress: float = clamp((kmh - gear_start) / (gear_end - gear_start), 0.0, 1.0)
+	var target_rpm := 1850.0 + gear_progress * 5900.0
+	displayed_rpm = int(lerp(float(displayed_rpm), target_rpm, min(delta * 9.0, 1.0)))
+
+
+func _update_brake_lights(braking_now: bool) -> void:
+	if is_instance_valid(_taillight_material):
+		_taillight_material.emission_energy_multiplier = 5.5 if braking_now else 2.0
+	if is_instance_valid(_rear_glow):
+		_rear_glow.light_energy = 1.3 if braking_now else 0.24
 
 
 func _add_box(parent: Node, size: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:

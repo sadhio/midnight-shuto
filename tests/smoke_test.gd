@@ -23,6 +23,8 @@ func _run_tests() -> void:
 	_check(game.rival != null, "Se crea el rival")
 	_check(game.locations.size() == 4, "Existen las cuatro actividades del distrito")
 	_check(game.player.has_node("CarModel/KitsuneDetailedModel"), "Se usa el modelo 3D detallado")
+	_check(game.has_node("ShotoDistrict/MidorimartDetailedBuilding/ArchitectureModel"), "Se carga la tienda japonesa detallada")
+	_check(game.has_node("ShotoDistrict/KandaDetailedBuilding/ArchitectureModel"), "Se carga el edificio urbano detallado")
 	_check(int(game.state["cash"]) == 12000, "La economía parte con ¥12000")
 
 	game.call("_start_game")
@@ -33,6 +35,8 @@ func _run_tests() -> void:
 		await physics_frame
 	Input.action_release("accelerate")
 	_check(game.player.global_position.distance_to(starting_position) > 3.0, "El auto acelera y avanza")
+	_check(game.player.displayed_gear > 0 and game.player.displayed_rpm > 1000, "La transmisión calcula marcha y RPM")
+	_check(InputMap.action_get_events("accelerate").any(func(event): return event is InputEventJoypadMotion), "La conducción admite gatillos de mando")
 	var starting_yaw: float = game.player.rotation.y
 	Input.action_press("accelerate")
 	Input.action_press("steer_left")
@@ -91,7 +95,7 @@ func _run_tests() -> void:
 	_check(int(game.state["xp"]) == 50, "El excedente de XP se conserva")
 
 	if failures == 0:
-		print("SMOKE_TEST_OK — 23 comprobaciones superadas")
+		print("SMOKE_TEST_OK — 27 comprobaciones superadas")
 	else:
 		push_error("SMOKE_TEST_FAILED — %d comprobaciones fallaron" % failures)
 	quit(1 if failures > 0 else 0)

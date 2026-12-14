@@ -17,13 +17,14 @@ Godot 4.8 portátil ya está preparado en este equipo. Para abrir el proyecto y 
 - **Espacio:** freno de mano.
 - **E:** interactuar con talleres, trabajos y carreras.
 - **R:** activar o desactivar la lluvia.
+- **Mando:** stick izquierdo para girar, gatillos para acelerar/frenar, A para freno de mano, X para interactuar y Y para la lluvia.
 
 ## Qué incluye esta primera versión
 
-- Ciudad 3D nocturna explorable con edificios, calles, luces, lluvia y tráfico ambiental.
+- Ciudad 3D nocturna explorable con edificios japoneses detallados, calles, luces, lluvia y tráfico ambiental.
 - Render Forward+ con iluminación global, reflejos, oclusión ambiental y materiales PBR.
 - Auto tuner de los 90 y rival de drift con modelos 3D detallados.
-- Auto jugable con conducción arcade y cámara en tercera persona.
+- Auto jugable con conducción arcade, luces nocturnas, marchas/RPM visibles, soporte para mando y cámara en tercera persona.
 - Carrera callejera contra un rival controlado por el juego.
 - Apuestas de ¥1000, ¥3000 o ¥5000; el ganador se lleva el pozo.
 - Dinero, experiencia, niveles y victorias.
@@ -32,7 +33,7 @@ Godot 4.8 portátil ya está preparado en este equipo. Para abrir el proyecto y 
 - Trabajo de mecánico con minijuego de diagnóstico.
 - Guardado automático local.
 
-El distrito sigue siendo una maqueta temprana, pero los autos principales y los materiales de calle ya usan activos PBR. Los edificios se reemplazarán progresivamente por arquitectura modular japonesa de mayor detalle.
+El distrito sigue siendo una maqueta temprana, pero los autos principales, los materiales de calle y dos edificios emblemáticos ya usan activos PBR. La arquitectura procedural se reemplazará progresivamente por módulos japoneses de mayor detalle.
 
 ## Estructura del proyecto
 
