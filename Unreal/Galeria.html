@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matsukage 96 · Midnight Shōtō</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e10;color:#ede9dd;font:15px system-ui}main{width:min(94vw,150vh,1600px);margin:2vh auto}header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}h1{font:italic 800 clamp(22px,3vw,44px) Arial;margin:0;letter-spacing:-.06em}em{color:#ff694c}small,footer{font:12px monospace;letter-spacing:.08em;color:#b3bcbc}figure{margin:14px 0}#photo{display:block;width:100%;aspect-ratio:16/9;background:black}nav{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin:12px 0}button{color:inherit;background:none;border:1px solid #353b40;cursor:pointer;font:inherit;padding:5px}nav img{width:100%;display:block;margin-bottom:5px}button:hover,button[aria-pressed=true]{border-color:#ff694c;color:#ff906d}a{color:inherit}footer button{padding:6px 14px}@media(max-width:720px){nav{grid-template-columns:repeat(4,1fr)}nav button{font-size:12px}}
+</style>
+<main>
+<header><h1>MATSUKAGE <em>96</em>　松影</h1><small>SHŌTŌ　/　UNREAL ENGINE 5.9　/　LUMEN</small></header>
+<figure><a id="full" target="_blank"><img id="photo" alt="Avenida Matsukage"></a></figure>
+<footer><button id="prev" aria-label="Anterior">←</button><span id="caption" aria-live="polite"></span><button id="next" aria-label="Siguiente">→</button></footer>
+<nav aria-label="Vistas"></nav>
+<footer><a href="Saved/Shots/Antes.png">Ver la primera prueba de iluminación</a><span>← → Cambiar vista · Clic en la imagen para ampliar</span></footer>
+</main>
+<script>
+const views=['Marcha','Regreso','Capo','Conduccion','Matsukage','Salida','Calle','Kitsune','Viaducto','Akira','Acceso'];
+const src=i=>'Saved/Shots/'+views[i]+'.png';
+const get=id=>document.getElementById(id);
+let current=0;
+const buttons=views.map((name,i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<img alt="" src="'+src(i)+'">'+name;
+ b.onclick=()=>show(i);
+ document.querySelector('nav').append(b);
+ return b;
+});
+function show(i){
+ current=(i+views.length)%views.length;
+ get('photo').src=get('full').href=src(current);
+ get('photo').alt=views[current];
+ get('caption').textContent=String(current+1).padStart(2,'0')+' / '+views.length+'　'+views[current].toUpperCase();
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===current)));
+}
+get('prev').onclick=()=>show(current-1);
+get('next').onclick=()=>show(current+1);
+document.addEventListener('keydown',e=>{
+ if(e.key==='ArrowLeft')show(current-1);
+ if(e.key==='ArrowRight')show(current+1);
+});
+show(0);
+</script>
+</html>
