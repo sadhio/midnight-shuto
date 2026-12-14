@@ -1,0 +1,52 @@
+# Midnight Shōtō
+
+Prototipo 3D de un RPG de conducción callejera ambientado en el Japón de los años 90. La meta es construir un mundo abierto donde conducir, trabajar, mejorar autos, aumentar la reputación y apostar contra otros corredores.
+
+## Cómo jugar
+
+1. Haz doble clic en `JUGAR.cmd`.
+2. Pulsa **Entrar al distrito**.
+3. Recorre la ciudad y acércate a los letreros de colores.
+4. Pulsa **E** para interactuar.
+
+Godot 4.8 portátil ya está preparado en este equipo. Para abrir el proyecto y aprender cómo funciona, usa `EDITAR_JUEGO.cmd`.
+
+## Controles
+
+- **WASD** o **flechas:** acelerar, frenar y girar.
+- **Espacio:** freno de mano.
+- **E:** interactuar con talleres, trabajos y carreras.
+- **R:** activar o desactivar la lluvia.
+
+## Qué incluye esta primera versión
+
+- Ciudad 3D nocturna explorable con edificios, calles, luces, lluvia y tráfico ambiental.
+- Render Forward+ con iluminación global, reflejos, oclusión ambiental y materiales PBR.
+- Auto tuner de los 90 y rival de drift con modelos 3D detallados.
+- Auto jugable con conducción arcade y cámara en tercera persona.
+- Carrera callejera contra un rival controlado por el juego.
+- Apuestas de ¥1000, ¥3000 o ¥5000; el ganador se lleva el pozo.
+- Dinero, experiencia, niveles y victorias.
+- Taller con mejoras permanentes de motor, neumáticos y turbo.
+- Trabajo en gasolinera con minijuego de precisión.
+- Trabajo de mecánico con minijuego de diagnóstico.
+- Guardado automático local.
+
+El distrito sigue siendo una maqueta temprana, pero los autos principales y los materiales de calle ya usan activos PBR. Los edificios se reemplazarán progresivamente por arquitectura modular japonesa de mayor detalle.
+
+## Estructura del proyecto
+
+- `project.godot`: configuración principal.
+- `main.tscn`: escena de entrada.
+- `src/main.gd`: ciudad, interfaz, economía, carreras, trabajos y guardado.
+- `src/player_car.gd`: conducción, cámara y auto del jugador.
+- `src/rival_car.gd`: inteligencia de conducción del rival.
+- `GAME_DESIGN.md`: visión completa y fases recomendadas.
+
+## Nota sobre autos reales
+
+Para un lanzamiento comercial no conviene usar nombres, logotipos ni diseños exactos de fabricantes sin revisar licencias. Durante el desarrollo podemos usar marcas ficticias inspiradas en la cultura automotriz de los 90 y evaluar acuerdos de licencia más adelante.
+
+## Tecnología
+
+El proyecto usa [Godot 4.8](https://godotengine.org/download/windows/), un motor gratuito y de código abierto. Se eligió porque permite aprender, modificar cada sistema y exportar a Windows sin pagar una suscripción.

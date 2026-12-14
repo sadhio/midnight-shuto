@@ -1,0 +1,13 @@
+.godot/
+export/
+artifacts/
+*.tmp
+assets/**/*.zip
+assets/**/*.blend.source
+assets/**/*.mtlx
+assets/**/*.usdc
+assets/**/*_NormalDX.jpg*
+assets/**/*_Displacement.jpg*
+assets/textures/**/*.tres
+assets/textures/**/Asphalt026C.png*
+assets/textures/**/Concrete046.png*

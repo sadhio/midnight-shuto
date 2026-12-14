@@ -1,0 +1,21 @@
+; Midnight Shoto - prototipo 3D
+; Este archivo se puede editar desde Godot, pero conviene mantenerlo en Git.
+config_version=5
+
+[application]
+
+config/name="Midnight Shoto"
+config/description="RPG de conducción callejera ambientado en el Japón de los 90."
+run/main_scene="res://main.tscn"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.012, 0.016, 0.04, 1)
