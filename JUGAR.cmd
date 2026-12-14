@@ -9,5 +9,5 @@ if not exist "%GODOT_EXE%" (
   pause
   exit /b 1
 )
-start "Midnight Shoto" "%GODOT_EXE%" --path "%~dp0"
+start "Midnight Shoto" "%GODOT_EXE%" --path "%~dp0."
 endlocal

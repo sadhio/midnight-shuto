@@ -1,5 +1,9 @@
 # Activos externos
 
+## Sonido del Kitsune
+
+Audio en bucle en `audio/kitsune_engine.mp3`. [Car engine de XiiiSamples](https://freesound.org/s/384107/), obtenido desde [Uncommon Ear](https://uncommonear.com/t/fd-ddc76cdd43/car-engine-by-xiiisamples) bajo CC0 1.0.
+
 Los modelos de esta carpeta se distribuyen bajo **CC0 1.0 Universal**. No requieren atribución, pero conservamos su procedencia para mantener un historial claro del proyecto.
 
 ## 1990s Tuner Coupe

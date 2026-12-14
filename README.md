@@ -13,10 +13,16 @@ Godot 4.8 portátil ya está preparado en este equipo. Para abrir el proyecto y 
 
 ## Controles
 
+Para probar tu primera carrera, avanza hasta el cruce, gira a la izquierda y sigue hasta la última avenida. Gira otra vez a la izquierda y detente en el punto rosa. Con E puedes desafiar a Akira. La apuesta más baja es de ¥1000.
+
 - **WASD** o **flechas:** acelerar, frenar y girar.
 - **Espacio:** freno de mano.
 - **E:** interactuar con talleres, trabajos y carreras.
 - **R:** activar o desactivar la lluvia.
+- **F** alterna el filtro analógico con grano, viñeta y separación de color en los bordes.
+- **H** oculta o muestra los indicadores de conducción. Los avisos de interacción siguen visibles.
+
+Para recorrer el paso bajo nivel, gira a la derecha en el primer cruce y luego a la izquierda en la última avenida del este. El circuito de Akira también pasa por allí.
 - **Mando:** stick izquierdo para girar, gatillos para acelerar/frenar, A para freno de mano, X para interactuar y Y para la lluvia.
 
 ## Qué incluye esta primera versión
@@ -32,6 +38,9 @@ Godot 4.8 portátil ya está preparado en este equipo. Para abrir el proyecto y 
 - Trabajo en gasolinera con minijuego de precisión.
 - Trabajo de mecánico con minijuego de diagnóstico.
 - Guardado automático local.
+- Motor con tono variable según las RPM simuladas y luces de freno dinámicas.
+
+Puedes ejecutar las pruebas con `PROBAR_JUEGO.cmd`. Usan una partida temporal y simulan una carrera completa contra Akira.
 
 El distrito sigue siendo una maqueta temprana, pero los autos principales, los materiales de calle y dos edificios emblemáticos ya usan activos PBR. La arquitectura procedural se reemplazará progresivamente por módulos japoneses de mayor detalle.
 

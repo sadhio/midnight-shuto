@@ -1,6 +1,7 @@
 extends SceneTree
 
 var failures := 0
+var checks := 0
 
 
 func _initialize() -> void:
@@ -56,6 +57,9 @@ func _run_tests() -> void:
 	_check(bool(game.race["active"]), "La carrera queda activa")
 	_check(int(game.state["cash"]) == 7000, "La apuesta se deposita antes de correr")
 	_check(game.rival.visible, "El rival aparece en la parrilla")
+	var nose: Vector3 = game.rival.get_node("AkiraDetailedModel").global_basis.z.normalized()
+	_check(nose.dot(game.race_route[0].direction_to(game.race_route[1])) > 0.99, "El frontal de Akira mira al primer control")
+	_check(not game.get_node("ShotoDistrict/Activity_race").visible, "Parrilla despejada")
 	var rival_start: Vector3 = game.rival.global_position
 	game.rival.racing = true
 	for frame in range(60):
@@ -94,14 +98,32 @@ func _run_tests() -> void:
 	_check(int(game.state["level"]) == 2, "La experiencia permite subir de nivel")
 	_check(int(game.state["xp"]) == 50, "El excedente de XP se conserva")
 
+	_check(game.player.engine_audio.playing and game.player.engine_audio.stream.get_length() > 20, "Motor en reproducción")
+	game.state["cash"] = 5000
+	game.call("_start_race", 3000)
+	for tick in range(3600):
+		await physics_frame
+		if not game.race["active"]:
+			break
+	_check(not game.race["active"] and game.modal_title.text == "DERROTA", "Akira completa el circuito")
+	_check(game.state["cash"] == 2000, "La derrota descuenta una sola apuesta")
+	_check(game.get_node("ShotoDistrict/Activity_race").visible, "Se puede volver a desafiar a Akira")
+	game.player.engine_audio.stop()
+	game.player.engine_audio.stream = null
+	game.queue_free()
+	await process_frame
+	# El mezclador utiliza tiempo real incluso con --fixed-fps.
+	OS.delay_msec(180)
+	await process_frame
 	if failures == 0:
-		print("SMOKE_TEST_OK — 27 comprobaciones superadas")
+		print("SMOKE_TEST_OK — %d comprobaciones superadas" % checks)
 	else:
 		push_error("SMOKE_TEST_FAILED — %d comprobaciones fallaron" % failures)
 	quit(1 if failures > 0 else 0)
 
 
 func _check(condition: bool, description: String) -> void:
+	checks += 1
 	if condition:
 		print("[OK] %s" % description)
 	else:

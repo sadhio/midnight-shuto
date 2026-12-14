@@ -6,7 +6,7 @@ if not exist "%GODOT_CONSOLE%" (
   pause
   exit /b 1
 )
-"%GODOT_CONSOLE%" --headless --path "%~dp0" --script "res://tests/smoke_test.gd" -- --test-mode
+"%GODOT_CONSOLE%" --headless --fixed-fps 60 --path "%~dp0." --script "res://tests/smoke_test.gd" -- --test-mode
 if errorlevel 1 (
   echo.
   echo Las pruebas encontraron un problema.

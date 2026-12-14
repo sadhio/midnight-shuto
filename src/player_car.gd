@@ -21,6 +21,7 @@ var _model_root: Node3D
 var _camera: Camera3D
 var _taillight_material: StandardMaterial3D
 var _rear_glow: OmniLight3D
+var engine_audio := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -30,6 +31,10 @@ func _ready() -> void:
 	_build_collision()
 	_build_car_visual()
 	_build_camera()
+	engine_audio.stream = preload("res://assets/audio/kitsune_engine.mp3").duplicate()
+	engine_audio.stream.loop = true
+	engine_audio.volume_db = -24
+	add_child(engine_audio)
 	_last_safe_transform = global_transform
 
 
@@ -52,6 +57,8 @@ func reset_vehicle(new_position: Vector3, yaw: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if absf(position.x) > 98 or absf(position.z) > 98 or position.y < -1:
+		reset_vehicle(Vector3(clampf(position.x, -94, 94), 0.1, clampf(position.z, -94, 94)), rotation.y + PI)
 	var throttle := 0.0
 	var steer_input := 0.0
 	var handbrake := false
@@ -101,7 +108,9 @@ func _physics_process(delta: float) -> void:
 	_update_camera_and_body(delta, steer_input, throttle, speed_ratio)
 	_update_drivetrain_display(delta)
 	_update_brake_lights(throttle < -0.05 or handbrake)
-	speed_updated.emit(int(round(abs(current_speed) * 4.65)))
+	engine_audio.pitch_scale = 0.78 + displayed_rpm / 5200.0
+	engine_audio.volume_db = move_toward(engine_audio.volume_db, -12.0 if throttle > 0 else -24.0, delta * 24)
+	speed_updated.emit(roundi(absf(current_speed) * 3.6))
 
 
 func _build_collision() -> void:
@@ -109,7 +118,7 @@ func _build_collision() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.82, 1.05, 4.15)
 	collision.shape = shape
-	collision.position = Vector3(0.0, 0.72, 0.0)
+	collision.position = Vector3(0.0, 0.425, 0.0)
 	add_child(collision)
 
 
@@ -123,7 +132,8 @@ func _build_car_visual() -> void:
 		var imported_model := (imported_resource as PackedScene).instantiate()
 		imported_model.name = "KitsuneDetailedModel"
 		imported_model.scale = Vector3.ONE * 2.04
-		imported_model.position = Vector3(0.0, 0.04, 0.0)
+		imported_model.position = Vector3(0.0, 0.68, 0.0)
+		imported_model.rotation.y = PI
 		model.add_child(imported_model)
 		_add_headlights(model)
 		_add_taillights(model)
@@ -187,10 +197,25 @@ func _add_headlights(model: Node3D) -> void:
 func _add_taillights(model: Node3D) -> void:
 	_taillight_material = _material(Color("#a80823"), 0.22, Color("#ff173f"))
 	for x_pos in [-0.57, 0.57]:
-		_add_box(model, Vector3(0.3, 0.075, 0.035), Vector3(x_pos, 0.73, 2.105), _taillight_material)
+		for offset in [-0.09, 0.09]:
+			var lens := MeshInstance3D.new()
+			lens.mesh = SphereMesh.new()
+			lens.scale = Vector3(0.145, 0.145, 0.16)
+			lens.position = Vector3(x_pos + offset, 0.91, 1.89)
+			lens.material_override = _taillight_material
+			model.add_child(lens)
+	_add_box(model, Vector3(0.36, 0.17, 0.025), Vector3(0, 0.67, 1.96), _material(Color.WHITE, 0.4))
+	var plate := Label3D.new()
+	plate.text = "19-96"
+	plate.font_size = 42
+	plate.pixel_size = 0.0025
+	plate.modulate = Color("#10362c")
+	plate.outline_size = 0
+	plate.position = Vector3(0, 0.67, 1.978)
+	model.add_child(plate)
 	_rear_glow = OmniLight3D.new()
 	_rear_glow.name = "RearLightGlow"
-	_rear_glow.position = Vector3(0.0, 0.64, 2.18)
+	_rear_glow.position = Vector3(0.0, 0.36, 2.45)
 	_rear_glow.light_color = Color("#ff173f")
 	_rear_glow.light_energy = 0.24
 	_rear_glow.omni_range = 2.9
@@ -201,9 +226,9 @@ func _add_taillights(model: Node3D) -> void:
 func _build_camera() -> void:
 	var arm := SpringArm3D.new()
 	arm.name = "CameraRig"
-	arm.position = Vector3(0.0, 2.05, 0.55)
-	arm.rotation.x = deg_to_rad(-10.5)
-	arm.spring_length = 6.55
+	arm.position = Vector3(0.0, 1.83, 0.55)
+	arm.rotation.x = deg_to_rad(-7.5)
+	arm.spring_length = 5.2
 	arm.collision_mask = 1
 	arm.margin = 0.25
 	add_child(arm)
@@ -240,7 +265,7 @@ func _update_drivetrain_display(delta: float) -> void:
 		displayed_gear = 0
 		displayed_rpm = int(lerp(float(displayed_rpm), 900.0, min(delta * 6.0, 1.0)))
 		return
-	var kmh := current_speed * 4.65
+	var kmh := current_speed * 3.6
 	var shift_points := [0.0, 31.0, 61.0, 94.0, 126.0, 165.0]
 	displayed_gear = clamp(int(floor(kmh / 31.5)) + 1, 1, 5)
 	var gear_start: float = shift_points[displayed_gear - 1]
@@ -254,7 +279,7 @@ func _update_brake_lights(braking_now: bool) -> void:
 	if is_instance_valid(_taillight_material):
 		_taillight_material.emission_energy_multiplier = 5.5 if braking_now else 2.0
 	if is_instance_valid(_rear_glow):
-		_rear_glow.light_energy = 1.3 if braking_now else 0.24
+		_rear_glow.light_energy = 0.74 if braking_now else 0.065
 
 
 func _add_box(parent: Node, size: Vector3, position_value: Vector3, material: Material) -> MeshInstance3D:

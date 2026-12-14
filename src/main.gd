@@ -38,6 +38,8 @@ var hud_level: Label
 var hud_cash: Label
 var hud_speed: Label
 var hud_drivetrain: Label
+var analog := ColorRect.new()
+var touring_panels: Array[Control] = []
 var hud_objective: Label
 var prompt_label: Label
 var countdown_label: Label
@@ -65,6 +67,14 @@ func _ready() -> void:
 	_build_world()
 	_spawn_player()
 	_build_rain()
+	var film := CanvasLayer.new()
+	film.layer = 2
+	add_child(film)
+	film.add_child(analog)
+	analog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	analog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	analog.material = ShaderMaterial.new()
+	analog.material.shader = preload("res://src/analog.gdshader")
 	_build_ui()
 	_show_intro()
 
@@ -79,6 +89,11 @@ func _process(delta: float) -> void:
 			toast_label.hide()
 	if not started:
 		return
+	if Input.is_action_just_pressed("film"):
+		analog.visible = not analog.visible
+	if Input.is_action_just_pressed("tour"):
+		for panel in touring_panels:
+			panel.visible = not panel.visible
 	if Input.is_action_just_pressed("toggle_rain") and job.is_empty() and not modal_overlay.visible:
 		rain_particles.emitting = not rain_particles.emitting
 		_show_toast("Lluvia activada" if rain_particles.emitting else "Lluvia desactivada")
@@ -111,6 +126,8 @@ func _register_inputs() -> void:
 	_add_key_action("handbrake", [KEY_SPACE])
 	_add_key_action("interact", [KEY_E])
 	_add_key_action("toggle_rain", [KEY_R])
+	_add_key_action("film", [KEY_F])
+	_add_key_action("tour", [KEY_H])
 	_add_joypad_motion_action("accelerate", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_add_joypad_motion_action("brake", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_add_joypad_motion_action("steer_left", JOY_AXIS_LEFT_X, -1.0)
@@ -148,7 +165,7 @@ func _build_environment() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("#030510")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#51618e")
+	environment.ambient_light_color = Color("#545e68")
 	environment.ambient_light_energy = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -171,9 +188,9 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#10172c")
 	environment.fog_light_energy = 0.55
-	environment.fog_density = 0.0045
+	environment.fog_density = 0.003
 	environment.volumetric_fog_enabled = true
-	environment.volumetric_fog_density = 0.018
+	environment.volumetric_fog_density = 0.008
 	environment.volumetric_fog_albedo = Color("#506080")
 	environment.volumetric_fog_emission = Color("#09101e")
 	environment.volumetric_fog_emission_energy = 0.35
@@ -187,7 +204,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
 	moon.rotation_degrees = Vector3(-54, -32, 0)
-	moon.light_color = Color("#91aaff")
+	moon.light_color = Color("#bbd3e1")
 	moon.light_energy = 0.78
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 120.0
@@ -202,7 +219,7 @@ func _build_world() -> void:
 
 	var road_material := _asphalt_material()
 	var sidewalk_material := _concrete_material(Color("#555564"))
-	var line_material := _material(Color("#d1b954"), 0.55, Color("#a68c2d"))
+	var line_material := _material(Color("#e6ac47"), 0.47)
 	for road_z in ROAD_POSITIONS:
 		_add_box_mesh(world, Vector3(202, 0.08, 10), Vector3(0, 0.03, road_z), road_material)
 		_add_box_mesh(world, Vector3(202, 0.09, 1.1), Vector3(0, 0.02, road_z - 5.55), sidewalk_material)
@@ -217,10 +234,13 @@ func _build_world() -> void:
 			_add_box_mesh(world, Vector3(0.16, 0.025, 5.8), Vector3(road_x, 0.09, road_z), line_material)
 
 	_build_city_blocks(world)
+	_build_night_market(world)
 	_build_street_lights(world)
 	_build_crosswalks(world)
 	_build_street_details(world)
-	_build_puddles(world)
+	_build_skyline(world)
+	_build_underpass(world)
+	_build_crossing_signals(world)
 	_build_locations(world)
 	_build_traffic(world)
 	_build_checkpoint_marker(world)
@@ -367,6 +387,92 @@ func _build_windows(building: Node3D, width: float, height: float, depth: float)
 				)
 
 
+func _build_night_market(world: Node3D) -> void:
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Yu Gothic", "MS Gothic", "Noto Sans CJK JP"])
+	font.font_weight = 700
+	var shops := ["中華そば", "喫茶 星", "レコード", "焼き鳥", "カラオケ", "古本", "居酒屋", "ゲーム"]
+	var colors := ["#ff5036", "#26c9bc", "#fe4590", "#ff962e", "#687bff", "#ffbd64", "#db343c", "#28baff"]
+	var trim := _material(Color("#211d29"), 0.36)
+	var pane := _material(Color("#593826"), 0.22, Color("#ffb974"))
+	pane.emission_energy_multiplier = 0.36
+	var cool := _material(Color("#223646"), 0.18, Color("#81c6ca"))
+	cool.emission_energy_multiplier = 0.27
+	var lantern := _material(Color("#bf2114"), 0.44, Color("#ff4821"))
+	var cloth := _material(Color("#212344"), 0.87)
+	var index := 0
+	# Each row faces the street along its local +Z axis.
+	for row in [Vector3(-9, 0, -20), Vector3(10, 0, -20), Vector3(-90, 0, 20), Vector3(-90, 0, -20), Vector3(-20, 0, -10)]:
+		var frontage := StaticBody3D.new()
+		frontage.position = row
+		frontage.rotation.y = 0.0 if row.z == -10 else signf(-row.x) * PI / 2
+		world.add_child(frontage)
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(18 if row.z == -10 else 24, 4, 4)
+		collider.shape = shape
+		if row.z == -10:
+			collider.position.x = -3
+		collider.position.y = 2
+		frontage.add_child(collider)
+		for x in [-9, -3, 3, 9]:
+			if row.z == -10 and x == 9:
+				continue
+			var shop := Node3D.new()
+			shop.position.x = x
+			frontage.add_child(shop)
+			var tint := Color(colors[index % colors.size()])
+			var neon := _material(tint.darkened(0.5), 0.32, tint)
+			neon.emission_energy_multiplier = 0.46
+			_add_box_mesh(shop, Vector3(5.98, 4, 4), Vector3(0, 2, 0), trim)
+			var diner := index % 3 == 0
+			_add_box_mesh(shop, Vector3(5.4, 2.25, 0.08), Vector3(0, 1.55, 2), pane if diner or index % 2 else cool)
+			for mullion in range(-4, 5, 1 if diner else 2):
+				_add_box_mesh(shop, Vector3(0.07, 2.35, 0.1), Vector3(mullion * 0.6, 1.55, 2.06), trim)
+			_add_box_mesh(shop, Vector3(5.6, 0.09, 0.1), Vector3(0, 2.22, 2.09), trim)
+			_add_box_mesh(shop, Vector3(1.13, 2.15, 0.12), Vector3(-0.6, 1.1, 2.11), trim)
+			_add_box_mesh(shop, Vector3(0.93, 1.65, 0.05), Vector3(-0.6, 1.21, 2.19), cool if diner else pane)
+			if diner:
+				for flap in range(5):
+					_add_box_mesh(shop, Vector3(0.39, 0.71, 0.05), Vector3(-1.44 + flap * 0.42, 2.05, 2.34), cloth)
+				for side in [-1, 1]:
+					_add_cylinder_mesh(shop, 0.19, 0.88, Vector3(side * 2.25, 2.34, 2.45), trim)
+					_add_cylinder_mesh(shop, 0.24, 0.69, Vector3(side * 2.25, 2.34, 2.45), lantern)
+			else:
+				for shelf in [0.79, 1.39]:
+					_add_box_mesh(shop, Vector3(2.45, 0.07, 0.2), Vector3(1.33, shelf, 2.12), trim)
+					for item in range(7):
+						var h := 0.18 + 0.08 * ((index + item) % 4)
+						_add_box_mesh(shop, Vector3(0.23, h, 0.11), Vector3(0.31 + item * 0.33, shelf + h / 2, 2.15), cloth if item % 3 else neon)
+			_add_box_mesh(shop, Vector3(5.6, 0.12, 0.8), Vector3(0, 2.8, 2.3), trim)
+			_add_box_mesh(shop, Vector3(5.62, 0.88, 0.18), Vector3(0, 3.35, 2.1), neon)
+			var title: String = shops[index % shops.size()]
+			_shop_text(shop, font, title, Vector3(0, 3.35, 2.22), 0)
+			if index % 2 == 0:
+				_add_box_mesh(shop, Vector3(0.22, 4.2, 1.12), Vector3(-2.55, 5.76, 2.51), neon)
+				for side in [-1, 1]:
+					_shop_text(shop, font, "\n".join(title.split("")), Vector3(-2.55 + side * 0.13, 5.76, 2.51), side * PI / 2)
+			var spill := OmniLight3D.new()
+			spill.position = Vector3(0, 2.95, 3.2)
+			spill.light_color = tint
+			spill.light_energy = 2.6
+			spill.omni_range = 10
+			shop.add_child(spill)
+			index += 1
+
+
+func _shop_text(shop: Node3D, font: Font, title: String, pos: Vector3, yaw: float) -> void:
+	var label := Label3D.new()
+	label.font = font
+	label.text = title
+	label.font_size = 84
+	label.pixel_size = 0.007
+	label.outline_size = 6
+	label.position = pos
+	label.rotation.y = yaw
+	shop.add_child(label)
+
+
 func _build_street_lights(world: Node3D) -> void:
 	var pole_material := _material(Color("#30384a"), 0.4)
 	var lamp_material := _material(Color("#e9f5ff"), 0.2, Color("#c9edff"))
@@ -402,7 +508,7 @@ func _build_street_details(world: Node3D) -> void:
 	var pole_material := _material(Color("#262b32"), 0.58)
 	var wire_material := _material(Color("#07090d"), 0.8)
 	for road_z in [-74.0, -34.0, 6.0, 46.0, 86.0]:
-		for pole_x in range(-90, 91, 30):
+		for pole_x in [-90, -60, -20, 20, 60, 90]:
 			_add_cylinder_mesh(world, 0.12, 7.2, Vector3(pole_x, 3.6, road_z), pole_material)
 			_add_box_mesh(world, Vector3(3.2, 0.11, 0.11), Vector3(pole_x, 6.6, road_z), pole_material)
 		for wire_y in [6.3, 6.55, 6.8]:
@@ -443,19 +549,85 @@ func _build_street_details(world: Node3D) -> void:
 		sign_root.add_child(sign_label)
 
 
-func _build_puddles(world: Node3D) -> void:
-	var puddle_material := _material(Color("#07111ca8"), 0.025)
-	puddle_material.metallic = 0.62
-	for index in range(34):
-		var horizontal := index % 2 == 0
-		var position_value := Vector3.ZERO
-		var size := Vector3(randf_range(2.2, 6.2), 0.012, randf_range(0.7, 1.8))
-		if horizontal:
-			position_value = Vector3(randf_range(-96, 96), 0.116, ROAD_POSITIONS[randi() % ROAD_POSITIONS.size()] + randf_range(-3.7, 3.7))
-		else:
-			position_value = Vector3(ROAD_POSITIONS[randi() % ROAD_POSITIONS.size()] + randf_range(-3.7, 3.7), 0.116, randf_range(-96, 96))
-			size = Vector3(size.z, size.y, size.x)
-		_add_box_mesh(world, size, position_value, puddle_material)
+func _build_underpass(world: Node3D) -> void:
+	var concrete := _concrete_material(Color("#898780"))
+	var steel := _material(Color("#363938"), 0.42)
+	var amber := _material(Color("#d9a448"), 0.49)
+	var strip := _material(Color.WHITE, 0.28, Color("#fff2cc"))
+	var tile := _concrete_material(Color("#908b7f"))
+	# Leave the intersections open and keep supports outside both lanes.
+	for z in [-60, -20, 20, 60]:
+		_add_box_mesh(world, Vector3(12.8, 0.8, 40), Vector3(80, 6.5, z), concrete)
+		for side in [-1, 1]:
+			var x: float = 80 + side * 5.48
+			_create_static_box(world, Vector3(0.56, 6.1, 27), Vector3(x, 3.05, z), Color.WHITE, true, tile)
+			for y in [0.4, 1.5, 3.8]:
+				_add_box_mesh(world, Vector3(0.1, 0.16, 27), Vector3(x - side * 0.3, y, z), amber if y == 1.5 else steel)
+			for dz in range(-12, 13, 4):
+				_add_box_mesh(world, Vector3(0.12, 6, 0.09), Vector3(x - side * 0.29, 3.1, z + dz), steel)
+			_add_box_mesh(world, Vector3(0.28, 0.34, 40), Vector3(80 + side * 3.5, 5.95, z), steel)
+			for dz in [-15, -5, 5, 15]:
+				_add_box_mesh(world, Vector3(0.22, 0.09, 3.4), Vector3(80 + side * 3.5, 5.74, z + dz), strip)
+		for dz in [-15, -5, 5, 15]:
+			var lamp := SpotLight3D.new()
+			lamp.position = Vector3(80, 5.8, z + dz)
+			lamp.rotation.x = -PI / 2
+			lamp.light_color = Color("#f8e3ac") if dz > 0 else Color("#dbfff1")
+			lamp.spot_range = 10
+			lamp.spot_angle = 63
+			lamp.light_energy = 3.1
+			world.add_child(lamp)
+
+
+func _build_skyline(world: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1996
+	var facade := ShaderMaterial.new()
+	facade.shader = preload("res://src/towers.gdshader")
+	var beacon := _material(Color.RED, 0.4, Color.RED)
+	for side in range(4):
+		var row := Node3D.new()
+		row.rotation.y = side * PI / 2
+		world.add_child(row)
+		for i in range(-6, 7):
+			var h := rng.randf_range(21, 83)
+			var center := Vector3(i * 21, h / 2, -rng.randf_range(127, 163))
+			_add_box_mesh(row, Vector3(rng.randf_range(13, 21), h, 18), center, facade)
+			if h > 48:
+				_add_box_mesh(row, Vector3(0.55, 0.55, 0.55), center + Vector3(0, h / 2, 0), beacon)
+	var probe := ReflectionProbe.new()
+	probe.size = Vector3(74, 22, 74)
+	probe.position = Vector3(0, 5, 0)
+	probe.origin_offset.y = -3
+	probe.box_projection = true
+	probe.intensity = 0.65
+	world.add_child(probe)
+
+
+func _build_crossing_signals(world: Node3D) -> void:
+	var metal := _material(Color("#555968"), 0.35)
+	var casing := _material(Color("#191e26"), 0.45)
+	var green := _material(Color("#00af81"), 0.24, Color("#00ffc8"))
+	var sign := _material(Color("#134cab"), 0.45, Color("#092762"))
+	for x in [-80, 0, 40]:
+		for z in [-40, 0, 40]:
+			var pole := Node3D.new()
+			pole.position = Vector3(x - 5.55, 0, z - 5.55)
+			world.add_child(pole)
+			_add_cylinder_mesh(pole, 0.094, 6.45, Vector3(0, 3.22, 0), metal)
+			_add_box_mesh(pole, Vector3(5.4, 0.11, 0.11), Vector3(2.65, 5.55, 0), metal)
+			_add_box_mesh(pole, Vector3(1.52, 0.55, 0.34), Vector3(4.45, 5.22, 0), casing)
+			for i in range(3):
+				var lens := _add_cylinder_mesh(pole, 0.175, 0.1, Vector3(3.99 + i * 0.46, 5.22, 0.18), green if i == 0 else metal)
+				lens.rotation.x = PI / 2
+			_add_box_mesh(pole, Vector3(2.96, 1.12, 0.09), Vector3(1.91, 5.25, 0.15), sign)
+			var label := Label3D.new()
+			label.position = Vector3(1.91, 5.25, 0.21)
+			label.text = "↑  渋谷駅\nShibuya Sta." if z == 0 else "←  松濤\nShoto"
+			label.font_size = 70
+			label.pixel_size = 0.005
+			label.outline_size = 0
+			pole.add_child(label)
 
 
 func _build_rain() -> void:
@@ -477,11 +649,8 @@ func _build_rain() -> void:
 	rain_particles.process_material = process_material
 	var drop := QuadMesh.new()
 	drop.size = Vector2(0.012, 0.45)
-	var drop_material := StandardMaterial3D.new()
-	drop_material.albedo_color = Color("#b9ddff38")
-	drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var drop_material := ShaderMaterial.new()
+	drop_material.shader = preload("res://src/rain.gdshader")
 	drop.material = drop_material
 	rain_particles.draw_pass_1 = drop
 	add_child(rain_particles)
@@ -496,6 +665,7 @@ func _build_locations(world: Node3D) -> void:
 	]
 	for location in locations:
 		var marker := Node3D.new()
+		marker.name = "Activity_" + location["id"]
 		marker.position = location["position"]
 		world.add_child(marker)
 		var disc := MeshInstance3D.new()
@@ -534,11 +704,11 @@ func _build_traffic(world: Node3D) -> void:
 		var direction := 1.0 if index % 4 < 2 else -1.0
 		if horizontal:
 			var road_z: float = ROAD_POSITIONS[(index * 2) % ROAD_POSITIONS.size()]
-			car.position = Vector3(randf_range(-95, 95), 0.05, road_z + 2.4 * direction)
+			car.position = Vector3(randf_range(-95, 95), 0.05, road_z - 2.4 * direction)
 			car.rotation.y = -PI * 0.5 if direction > 0 else PI * 0.5
 		else:
 			var road_x: float = ROAD_POSITIONS[(index * 3) % ROAD_POSITIONS.size()]
-			car.position = Vector3(road_x - 2.4 * direction, 0.05, randf_range(-95, 95))
+			car.position = Vector3(road_x + 2.4 * direction, 0.05, randf_range(-95, 95))
 			car.rotation.y = PI if direction > 0 else 0.0
 		traffic.append({
 			"node": car,
@@ -554,6 +724,16 @@ func _create_traffic_car(color: Color) -> Node3D:
 	var glass := _material(Color("#0b1825"), 0.16, Color("#102b3c"))
 	_add_box_mesh(car, Vector3(1.6, 0.5, 3.4), Vector3(0, 0.55, 0), paint)
 	_add_box_mesh(car, Vector3(1.35, 0.48, 1.55), Vector3(0, 0.98, 0.1), glass)
+	_add_box_mesh(car, Vector3(1.39, 0.07, 1.58), Vector3(0, 1.24, 0.1), paint)
+	var tire := _material(Color("#11111a"), 0.8)
+	for side in [-1, 1]:
+		for axle in [-1, 1]:
+			var wheel := _add_cylinder_mesh(car, 0.32, 0.2, Vector3(side * 0.75, 0.32, axle * 1.1), tire)
+			wheel.rotation.z = PI / 2
+		_add_box_mesh(car, Vector3(0.37, 0.13, 0.05), Vector3(side * 0.55, 0.64, 1.71), _material(Color.RED, 0.3, Color.RED))
+		_add_box_mesh(car, Vector3(0.37, 0.13, 0.05), Vector3(side * 0.55, 0.64, -1.71), _material(Color.WHITE, 0.3, Color("#ffefd1")))
+	if color == Color("#d4a928"):
+		_add_box_mesh(car, Vector3(0.56, 0.2, 0.27), Vector3(0, 1.37, 0), _material(Color.WHITE, 0.3, Color("#ffd059")))
 	return car
 
 
@@ -598,7 +778,7 @@ func _build_checkpoint_marker(world: Node3D) -> void:
 func _spawn_player() -> void:
 	player = PlayerCarScript.new()
 	add_child(player)
-	player.reset_vehicle(Vector3(0, 0.1, 13), 0.0)
+	player.reset_vehicle(Vector3(-2.35, 0.1, 13), 0.0)
 	player.configure_upgrades(state)
 	player.speed_updated.connect(_on_speed_updated)
 	rival = RivalCarScript.new()
@@ -614,17 +794,17 @@ func _build_ui() -> void:
 
 	var hud_panel := PanelContainer.new()
 	hud_panel.position = Vector2(24, 22)
-	hud_panel.size = Vector2(330, 138)
+	hud_panel.size = Vector2(265, 96)
 	hud_panel.add_theme_stylebox_override("panel", _panel_style(Color("#101425e6"), Color("#2b385e"), 14))
 	layer.add_child(hud_panel)
 	var hud_box := VBoxContainer.new()
 	hud_box.add_theme_constant_override("separation", 4)
 	hud_panel.add_child(hud_box)
-	var brand := _label("MIDNIGHT SHŌTŌ", 24, Color("#ff3e91"))
+	var brand := _label("SHŌTŌ   /   東京  1996", 16, Color("#f1e9d5"))
 	hud_box.add_child(brand)
 	hud_level = _label("NIVEL 1", 17, Color("#d7e3ff"))
 	hud_box.add_child(hud_level)
-	hud_cash = _label("¥12000", 20, Color("#7dffcf"))
+	hud_cash = _label("¥12000", 16, Color("#d6dfcc"))
 	hud_box.add_child(hud_cash)
 
 	hud_speed = _label("000 km/h", 38, Color("#f4f7ff"))
@@ -657,6 +837,7 @@ func _build_ui() -> void:
 	minimap.size = Vector2(220, 220)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(minimap)
+	touring_panels = [hud_panel, objective_panel, minimap, hud_speed, hud_drivetrain]
 
 	prompt_label = _label("", 20, Color("#ffffff"))
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -794,6 +975,7 @@ func _show_intro() -> void:
 
 
 func _start_game() -> void:
+	player.engine_audio.play()
 	intro_overlay.hide()
 	started = true
 	player.input_enabled = true
@@ -955,11 +1137,12 @@ func _start_race(bet: int) -> void:
 	race = {
 		"active": true,
 		"started": false,
-		"countdown": 3.4,
+		"countdown": 3.0,
 		"go_flash": 0.0,
 		"player_cp": 1,
 		"bet": bet,
 	}
+	$ShotoDistrict/Activity_race.hide()
 	checkpoint_marker.position = race_route[1]
 	checkpoint_marker.visible = true
 	countdown_label.show()
@@ -1007,6 +1190,7 @@ func _finish_race(won: bool) -> void:
 	if not bool(race.get("active", false)):
 		return
 	var bet := int(race["bet"])
+	$ShotoDistrict/Activity_race.show()
 	race["active"] = false
 	player.input_enabled = false
 	rival.racing = false
@@ -1275,22 +1459,13 @@ func _material(color: Color, roughness_value: float, emission_color := Color(0, 
 	return material
 
 
-func _asphalt_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#8b9197")
-	material.albedo_texture = load("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_Color.jpg")
-	material.normal_enabled = true
-	material.normal_scale = 0.48
-	material.normal_texture = load("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_NormalGL.jpg")
-	material.roughness = 0.32
-	material.roughness_texture = load("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_Roughness.jpg")
-	material.ao_enabled = true
-	material.ao_texture = load("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_AmbientOcclusion.jpg")
-	material.metallic = 0.04
-	material.uv1_triplanar = true
-	material.uv1_world_triplanar = true
-	material.uv1_scale = Vector3(0.18, 0.18, 0.18)
-	return material
+func _asphalt_material() -> ShaderMaterial:
+	var road := ShaderMaterial.new()
+	road.shader = preload("res://src/wet_road.gdshader")
+	road.set_shader_parameter("surface_color", preload("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_Color.jpg"))
+	road.set_shader_parameter("grain", preload("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_NormalGL.jpg"))
+	road.set_shader_parameter("rough_map", preload("res://assets/textures/asphalt026c/Asphalt026C_1K-JPG_Roughness.jpg"))
+	return road
 
 
 func _concrete_material(tint: Color) -> StandardMaterial3D:

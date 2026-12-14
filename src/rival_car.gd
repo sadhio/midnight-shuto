@@ -67,7 +67,7 @@ func _build_collision() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.82, 1.02, 4.05)
 	collision.shape = shape
-	collision.position = Vector3(0.0, 0.72, 0.0)
+	collision.position = Vector3(0.0, 0.41, 0.0)
 	add_child(collision)
 
 
@@ -77,7 +77,8 @@ func _build_visual() -> void:
 		var imported_model := (imported_resource as PackedScene).instantiate()
 		imported_model.name = "AkiraDetailedModel"
 		imported_model.scale = Vector3.ONE * 2.05
-		imported_model.position = Vector3(0.0, 0.05, 0.0)
+		imported_model.position = Vector3(0.0, 0.56, 0.0)
+		imported_model.rotation.y = PI
 		add_child(imported_model)
 		_add_night_lights()
 		return
@@ -109,8 +110,8 @@ func _build_visual() -> void:
 
 func _add_night_lights() -> void:
 	var rear_material := _material(Color("#a80823"), Color("#ff173f"))
-	for x_pos in [-0.56, 0.56]:
-		_add_box(Vector3(0.3, 0.075, 0.035), Vector3(x_pos, 0.73, 2.07), rear_material)
+	for x_pos in [-0.50, 0.50]:
+		_add_box(Vector3(0.21, 0.055, 0.055), Vector3(x_pos * 0.89, 0.68, 1.84), rear_material)
 		var headlight := SpotLight3D.new()
 		headlight.position = Vector3(x_pos, 0.78, -2.02)
 		headlight.light_color = Color("#d8f4ff")
