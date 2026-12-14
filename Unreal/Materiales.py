@@ -15,6 +15,7 @@ def localize(original):
         local = assets.duplicate_asset(original.get_path_name(),local_path)
     if isinstance(local,u.Material):
         local.set_editor_property("used_with_nanite",True)
+        local.set_editor_property("used_with_instanced_static_meshes",True)
         edit.recompile_material(local)
     else:
         edit.set_material_instance_parent(local,localize(original.get_editor_property("parent")))

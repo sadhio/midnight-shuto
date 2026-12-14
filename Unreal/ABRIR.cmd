@@ -22,6 +22,7 @@ set "MAP=Matsukage"
 if exist "%~dp0Content\Shoto\Matsukage_Noche.umap" set "MAP=Matsukage_Noche"
 if exist "%~dp0Content\Shoto\Matsukage_96.umap" set "MAP=Matsukage_96"
 if exist "%~dp0Content\Shoto\Matsukage_Drive.umap" set "MAP=Matsukage_Drive"
+if exist "%~dp0Content\Shoto\Matsukage_Tokyo.umap" set "MAP=Matsukage_Tokyo"
 start "" "%EDITOR%" "%~dp0Shoto.uproject" /Game/Shoto/%MAP% -dx12 -sm6
 exit /b 0
 :failed

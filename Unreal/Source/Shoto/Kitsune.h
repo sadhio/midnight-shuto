@@ -5,6 +5,13 @@
 #include "GameFramework/Pawn.h"
 #include "Kitsune.generated.h"
 
+struct FStreetCar
+{
+    TWeakObjectPtr<AActor> Model;
+    double Distance=0, Velocity=0;
+    int Direction=1;
+};
+
 UCLASS()
 class SHOTO_API AShotoGameMode : public AGameModeBase
 {
@@ -23,9 +30,36 @@ public:
     void Tick(float DeltaSeconds) override;
     float Speed = 0, Steering = 0, RPM = 900;
     int32 Gear = 0;
-    bool bHUD = true, bBraking = false;
+    bool bHUD = true, bBraking = false, bTokyo=false;
     FString Prompt;
+    float Fuel=31, Added=0;
+    bool bRain=true;
+    bool InCabin() const {return View==4;}
+    int WiperMode=1;
 private:
+    UPROPERTY() TObjectPtr<USceneComponent> Cabin;
+    UPROPERTY() TObjectPtr<USceneComponent> SteeringWheel;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Hands;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Blades;
+    UPROPERTY() TObjectPtr<class UTextRenderComponent> ShiftIndicator;
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Beads;
+    TArray<FVector> Water;
+    TArray<FTransform> Spots;
+    float Sweep=0, LastSweep=0, WheelTurn=0, LastSpeed=0, HeadPitch=0;
+    bool bCabinTest=false;
+    int SavedView=0;
+    void MakeCabin();
+    void CockpitTick(float Dt);
+    void SetView(int Index);
+    TArray<FStreetCar> Traffic;
+    UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Drops;
+    TArray<FVector> Seeds;
+    TArray<FTransform> Streaks;
+    float WeatherTime=0;
+    bool bServiceTest=false;
+    void DressCity();
+    void UpdateStreet(float Dt);
+    void Service(float Dt,bool Request);
     UPROPERTY() TObjectPtr<class USpringArmComponent> Arm;
     UPROPERTY() TObjectPtr<class UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<USceneComponent> Body;
@@ -39,6 +73,10 @@ private:
     void MixEngine(float Load);
     float WheelAngle = 0, TestTime = 0;
     bool bTest = false, bLights = true;
+    bool bTour=false, bRingDone=false, bCrossShot=false;
+    int32 Section=1;
+    int32 Crossing=INDEX_NONE, LastSection=INDEX_NONE;
+    float TourTime=0;
     int32 View = 0;
     void Park();
     void Drive(float Dt, float Throttle, float Turn, bool Handbrake);

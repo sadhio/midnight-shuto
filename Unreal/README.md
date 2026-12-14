@@ -1,31 +1,48 @@
 # Matsukage · 松影
 
-Abre **[CONDUCIR.cmd](CONDUCIR.cmd)** para salir directamente a la avenida. En este tramo de 160 m el Kitsune tiene conducción arcade con límites de calzada. El Akira está estacionado. El RPG permanece en Godot.
+Abre **[CONDUCIR.cmd](CONDUCIR.cmd)** para salir a Matsukage. La red mide unos 1,86 km. El anillo exterior recorre 1,34 km y las dos vías interiores suman otros 520 m. El Akira sigue estacionado y el RPG permanece en Godot.
+
+Desde la salida, sigue recto por el túnel y toma la curva a la derecha. En el primer paso de peatones después de la curva, sigue recto para rodear el distrito o gira a la derecha para entrar en la avenida central. Desde ahí puedes girar a la izquierda para cruzar hasta el lado este. El minimapa mantiene el norte arriba. La flecha naranja indica tu orientación.
+
+## Noche de lluvia
+
+Circula por la **izquierda**. En el anillo exterior hay 18 vehículos en ambos sentidos. Los taxis, sedanes y furgonetas siguen el anillo y frenan si tienen otro vehículo delante. Las dos calles interiores quedan libres para practicar.
+
+**Hikari Oil** queda a la izquierda tras la primera curva, antes del cruce. La F verde marca la gasolinera. El tablero muestra la distancia en línea recta. Entra por el lateral abierto y detente entre las líneas amarillas. Mantén F o X del mando para repostar. El depósito admite 50 L y se llena a 4 L/s. Por ahora es gratis, con consumo acelerado para probar el circuito. Si se agota, pulsa R para recibir asistencia en el surtidor.
+
+Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faroles y Aoba tiene torres de luz fría. P alterna la lluvia visual. El asfalto conserva su acabado mojado y la adherencia permanece igual.
 
 | Tecla | Acción |
 |---|---|
 | W / S | Acelerar / frenar y luego retroceder |
 | A / D | Girar. También sirven las flechas |
 | Espacio | Freno de mano |
-| C | Cambiar entre seguimiento, vista alta y capó |
+| C | Cambiar entre seguimiento, vista alta, capó y tres cuartos |
 | T / R | Dar media vuelta instantánea / volver a la salida |
 | L / M / H | Alternar faros, sonido del motor o tablero |
+| F / P | Mantener para repostar / alternar lluvia |
 | Esc | Salir de la partida independiente |
 
 Con mando se asignaron gatillos, palanca izquierda, A para frenar e Y para cambiar de cámara.
 
-![Kitsune en marcha](Saved/Shots/Marcha.png)
+![Kitsune en Hikari](Saved/Shots/Hikari.png)
 
 ## Abrir el proyecto
 
 1. Este equipo ya tiene Unreal Engine 5.9. En otro equipo, instálalo desde la biblioteca de Epic Games Launcher.
 2. Con el editor cerrado, ejecuta ABRIR.cmd. Para una instalación personalizada también puedes arrastrar UnrealEditor.exe sobre ABRIR.cmd.
-3. El acceso abre `/Game/Shoto/Matsukage_Drive` con DirectX 12 y Shader Model 6. Pulsa Play y haz clic en la vista para conducir. Para compilar el módulo C++ se necesitan las herramientas de Visual Studio para Unreal, Windows SDK y .NET Framework Developer Pack 4.8.1. Ambos accesos compilan si falta la DLL. Se conservan Matsukage, Matsukage_Noche y Matsukage_96 para comparar.
-4. En el editor selecciona Matsukage_35mm y usa Pilot para revisar el encuadre. Para explorar libremente, mantén pulsado el botón derecho del ratón y usa WASD. El asfalto mide 10 × 160 m.
+3. El acceso abre `/Game/Shoto/Matsukage_Tokyo` con DirectX 12 y Shader Model 6. Pulsa Play y haz clic en la vista para conducir. Las calles nuevas aparecen al iniciar la partida. Para compilar el módulo C++ se necesitan las herramientas de Visual Studio para Unreal, Windows SDK y .NET Framework Developer Pack 4.8.1. Ambos accesos compilan si falta la DLL. Se conserva Matsukage_Drive con la avenida original de 160 m.
+4. Tokyo.cpp define los tramos, las curvas de 36 m de radio y la decoración. Kitsune.cpp consulta esa misma red para el minimapa y los límites arcade. Conectar.py genera el nivel desde Drive y cambia las mallas del fondo. Ejecutarlo de nuevo sobrescribe Tokyo. Materiales.py habilita Nanite y las mallas instanciadas.
 
 ## Capturas de Unreal
 
-[Galería de conducción y vistas del distrito](Galeria.html). Las primeras cuatro imágenes se capturan desde el juego. Para repetir la prueba, con el editor cerrado y el módulo compilado, ejecuta `./VerificarConduccion.ps1` en PowerShell desde esta carpeta. La prueba reemplaza esas cuatro capturas. Con `-SoloRegistro` revisa únicamente el último registro. Estacion.py añade el tren y el fondo urbano sobre Drive una sola vez.
+[Galería de conducción y vistas del distrito](Galeria.html). Con el editor cerrado y el módulo compilado, ejecuta desde esta carpeta en PowerShell:
+
+- `./VerificarHikari.ps1` comprueba la carga de tráfico, lluvia y pintura. Conduce en Matsukage, coloca el auto en la aproximación a Hikari y prueba la entrada, el frenado y la carga. Reemplaza las cuatro primeras capturas.
+- `./VerificarTokyo.ps1` recorre el anillo sin tráfico y tres giros interiores. Reemplaza las ocho capturas siguientes.
+- `./VerificarConduccion.ps1` prueba el tramo original. Con `-SoloRegistro` se revisan los registros existentes.
+
+Night.cpp controla el tráfico, la lluvia y los acabados del auto. Nocturno.py reconstruye los tres materiales locales desde Unreal. No hace falta ejecutarlo para jugar.
 
 Con el editor cerrado, abre PowerShell dentro de esta carpeta y ejecuta
 

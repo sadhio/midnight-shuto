@@ -3,6 +3,16 @@
 
 namespace Tokyo
 {
+    inline const FVector Pump(9500,-17940,0);
+    inline bool InBay(FVector P){return FMath::Abs(P.X-Pump.X)<635 && FMath::Abs(P.Y-Pump.Y)<230;}
+    inline const TCHAR* DistrictName(FVector P)
+    {
+        if(P.X<4500) return TEXT("MATSUKAGE");
+        if(P.Y<-14000) return TEXT("HIKARI   /   24H");
+        if(P.X>32000) return TEXT("KIBA   /   PORT");
+        if(P.Y>14000) return TEXT("SUMIRE   /   YOKOCHO");
+        return TEXT("AOBA   /   CENTRAL");
+    }
     struct Segment
     {
         FVector A,B;

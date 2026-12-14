@@ -1,4 +1,5 @@
 #include "Kitsune.h"
+#include "Tokyo.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -74,6 +75,9 @@ void AKitsune::Park()
 void AKitsune::BeginPlay()
 {
     Super::BeginPlay();
+    bTokyo=GetWorld()->GetMapName().EndsWith(TEXT("Matsukage_Tokyo"));
+    if(bTokyo) Tokyo::City().Build(GetWorld());
+    bTour=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoTour"));
     // The imported meshes have world-space pivots. Attach at the authored
     // position first, then move the complete assembly into the left lane.
     SetActorLocationAndRotation(FVector(-350,1300,0),FRotator(0,-90,0));
@@ -93,6 +97,10 @@ void AKitsune::BeginPlay()
     }
     UE_LOG(LogTemp,Display,TEXT("KITSUNE_ATTACHED %d LIGHTS %d"),Attached,Tail.Num());
     Park();
+    bServiceTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoService"));
+    if(bTokyo) DressCity();
+    bCabinTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoCabin"));
+    if(bCabinTest) SetView(4);
     Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(24000);
     Wave->NumChannels=1;
@@ -124,6 +132,7 @@ void AKitsune::MixEngine(float Load)
 
 void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
 {
+    if(bTokyo && Fuel<=0) Throttle=0;
     Steering=FMath::FInterpTo(Steering,Turn,Dt,9.f);
     bBraking=Handbrake || Throttle*Speed<0;
     float Target=Throttle>0? 2450*Throttle : 680*Throttle;
@@ -138,23 +147,52 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
     const float Fx=FMath::Abs(Heading.Vector().X), Fy=FMath::Abs(Heading.Vector().Y);
     const float HalfX=Fx*197+Fy*107, HalfY=Fy*197+Fx*107;
     float Bound=475-HalfX;
-    if(FMath::Abs(Next.Y+2420)<HalfY+198 && Next.X+HalfX>267)
+    if(FMath::Abs(Next.Y+2420)<HalfY+198 && Next.X+HalfX>267 && Next.X<700)
     {
         const FVector Old=GetActorLocation();
         if(Old.X+HalfX<=267) Next.X=266-HalfX;
         else Next.Y=-2420+FMath::Sign(Old.Y+2420)*(HalfY+200);
         Speed=FMath::Clamp(Speed,-130.f,130.f);
     }
-    if(FMath::Abs(Next.X)>Bound)
+    if(bTokyo)
+    {
+        const FVector Center=Tokyo::City().Nearest(Next);
+        const FVector Delta=Next-Center;
+        if(Delta.Size()>264)
+        {
+            const double Cross=FMath::Abs(Delta.GetSafeNormal().Dot(Heading.Vector()));
+            const double Width=107*FMath::Sqrt(FMath::Max(0.,1-Cross*Cross))+197*Cross;
+            if(Delta.Size()>475-Width)
+            {
+                Next=Center+Delta.GetSafeNormal()*(475-Width);
+                Speed=FMath::Clamp(Speed,-390.f,490.f);
+            }
+        }
+    }
+    else if(FMath::Abs(Next.X)>Bound)
     {
         Next.X=FMath::Clamp(Next.X,-Bound,Bound);
         Speed=FMath::Clamp(Speed,-260.f,260.f);
     }
-    if(Next.Y<-7800+HalfY || Next.Y>7840-HalfY)
+    if(!bTokyo && (Next.Y<-7800+HalfY || Next.Y>7840-HalfY))
     {
         Speed=0;
         Next.Y=FMath::Clamp(Next.Y,double(-7800+HalfY),double(7840-HalfY));
     }
+    for(const auto& Other:Traffic)
+    {
+        auto* Auto=Other.Model.Get();
+        const FVector Local=Auto->GetActorTransform().InverseTransformPosition(Next);
+        const double Alignment=FMath::Abs(Heading.Vector().Dot(Auto->GetActorForwardVector()));
+        if(FMath::Abs(Local.Y)<190+94*(1-Alignment) && FMath::Abs(Local.X)<405-80*(1-Alignment)
+            && (Next-Auto->GetActorLocation()).SizeSquared()<(GetActorLocation()-Auto->GetActorLocation()).SizeSquared())
+        {
+            Next=GetActorLocation();
+            Speed=0;
+            break;
+        }
+    }
+    if(bTokyo) Fuel=FMath::Max(0.f,Fuel-float((Next-GetActorLocation()).Size())*.000024f);
     SetActorLocationAndRotation(Next,Heading);
     WheelAngle=FMath::Fmod(WheelAngle-FMath::RadiansToDegrees(Speed*Dt/32.f),360.f);
     for(int i=0;i<4;++i)
@@ -165,8 +203,37 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
     const float Kmh=FMath::Abs(Speed)*.036f;
     Gear=Speed< -2?-1:Speed<2?0:1+int(Kmh/31);
     RPM=FMath::FInterpTo(RPM,Gear==0?900.f:1350.f+FMath::Fmod(Kmh,31.f)*181,Dt,7.f);
-    Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
+    if(!InCabin()) Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
     Prompt=FMath::Abs(Next.Y)>5000?TEXT("Fin del tramo   |   T  dar vuelta"):TEXT("");
+    if(bTokyo)
+    {
+        Prompt.Reset();
+        for(auto J:Tokyo::City().Junctions)
+            if((J-Next).Size()<3250) Prompt=TEXT("Cruce   /   Reduce la velocidad para girar");
+        if(FMath::Abs(Next.Y)>11600 && (Next.X<5200 || Next.X>30800))
+            Prompt=TEXT("Curva   /   40 km/h");
+    }
+}
+
+void AKitsune::Service(float Dt,bool Request)
+{
+    const FVector P=GetActorLocation();
+    if(!Tokyo::InBay(P))
+    {
+        Added=0;
+        if((P-Tokyo::Pump).Size()<4200) Prompt=TEXT("HIKARI   /   Estaciona dentro de las lineas amarillas");
+        if(Fuel<=0) Prompt=TEXT("Sin combustible   /   R  Asistencia en Hikari");
+        return;
+    }
+    if(FMath::Abs(Speed)>1){Prompt=TEXT("HIKARI    /    Frena para repostar");return;}
+    if(Request)
+    {
+        const float Amount=FMath::Min(50.f-Fuel,4.f*Dt);
+        Added+=Amount;
+        Fuel+=Amount;
+    }
+    Prompt=Fuel>=50?TEXT("HIKARI   /   Deposito lleno"):Request?
+        FString::Printf(TEXT("HIKARI   /   Repostando   + %.1f L"),Added):TEXT("HIKARI   /   Manten F o X para repostar gratis");
 }
 
 void AKitsune::Tick(float Dt)
@@ -183,12 +250,37 @@ void AKitsune::Tick(float Dt)
     if(FMath::Abs(Turn)<.14f) Turn=0;
     if(FMath::Abs(Gas)<.05f) Gas=0;
     bool Brake=Down(EKeys::SpaceBar)||Down(EKeys::Gamepad_FaceButton_Bottom);
-    if(Press(EKeys::R)) Park();
+    if(Press(EKeys::R))
+    {
+        Park();
+        if(bTokyo && Fuel<=0) SetActorLocationAndRotation(Tokyo::Pump,FRotator::ZeroRotator);
+    }
+    if(Press(EKeys::P)) bRain=!bRain;
+    if(Press(EKeys::V)||Press(EKeys::Gamepad_FaceButton_Right)) SetView(InCabin()?SavedView:4);
+    if(Press(EKeys::B)||Press(EKeys::Gamepad_DPad_Up)) WiperMode=(WiperMode+1)%3;
     if(Press(EKeys::T)||(bTest && TestTime>=11.1f && TestTime<11.2f && GetActorForwardVector().Y<0))
     {
         const bool North=GetActorForwardVector().Y>0;
         const float Lane=North?-228.f:(GetActorLocation().Y<-1940?100.f:228.f);
-        SetActorLocationAndRotation(FVector(Lane,GetActorLocation().Y,0),FRotator(0,North?-90:90,0));
+        FVector Dest(Lane,GetActorLocation().Y,0);
+        FRotator Facing(0,North?-90:90,0);
+        if(bTokyo && (GetActorLocation().X>500 || FMath::Abs(GetActorLocation().Y)>13000))
+        {
+            double Best=DBL_MAX;
+            for(auto& Road:Tokyo::City().Streets)
+            {
+                const FVector Q=Road.Closest(GetActorLocation());
+                const double D=(Q-GetActorLocation()).SizeSquared();
+                if(D>=Best) continue;
+                Best=D;
+                FVector F=(Road.B-Road.A).GetSafeNormal();
+                if(F.Dot(GetActorForwardVector())>0) F=-F;
+                Facing=F.Rotation();
+                Dest=Q+FVector(F.Y,-F.X,0)*228;
+            }
+        }
+        if(!Traffic.ContainsByPredicate([&](const FStreetCar& C){return (C.Model->GetActorLocation()-Dest).Size()<510;}))
+            SetActorLocationAndRotation(Dest,Facing);
         Speed=Steering=0;
     }
     if(Press(EKeys::H)) bHUD=!bHUD;
@@ -200,12 +292,10 @@ void AKitsune::Tick(float Dt)
         for(auto& Beam:Head) Beam->SetVisibility(bLights);
     }
     if(Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top)||
-       (bTest && ((View==0 && TestTime>=11.1f)||(View==1 && TestTime>=14.8f))))
+       (bTest && ((View==0 && TestTime>=11.1f)||(View==1 && TestTime>=14.8f))) ||
+       (bServiceTest && TestTime>=12 && View!=3))
     {
-        View=(View+1)%3;
-        Arm->TargetArmLength=View==0?548:View==1?715:0;
-        Arm->SetRelativeLocation(View==2?FVector(149,0,114):FVector(0,0,View==0?139:204));
-        Arm->SetRelativeRotation(FRotator(View==2?-3:View==0?-8:-12,0,0));
+        SetView(bServiceTest?3:(View+1)%5);
     }
     if(bTest)
     {
@@ -234,6 +324,113 @@ void AKitsune::Tick(float Dt)
             bTest=false;
         }
     }
+    if(bTour)
+    {
+        const auto& City=Tokyo::City();
+        const FVector P=GetActorLocation();
+        TourTime+=Dt;
+        if(Crossing==INDEX_NONE && (P-City.Streets[Section].B).Size()<235)
+        {
+            ++Section;
+            if(Section==City.OuterCount) Section=0;
+            if(Section==1)
+            {
+                UE_LOG(LogTemp,Display,TEXT("TOKYO_RING %.2f"),TourTime);
+                bRingDone=true;
+            }
+        }
+        FVector Aim=City.Streets[Section].B;
+        int Id=Section;
+        while((Aim-P).Size()<780) {Id=(Id+1)%City.OuterCount; Aim=City.Streets[Id].B;}
+        const FVector Local=GetActorTransform().InverseTransformPosition(Aim);
+        Turn=FMath::Clamp(float(FMath::Atan2(Local.Y,Local.X)*2.1),-1.f,1.f);
+        Gas=.89f;
+        Brake=false;
+        if(Section==21 && bRingDone && Crossing==INDEX_NONE) Crossing=0;
+        if(Crossing!=INDEX_NONE)
+        {
+            static const FVector Route[]={{17100,-17000,0},{17736,-16736,0},{18000,-16100,0},
+                {18000,-900,0},{18264,-264,0},{18900,0,0},{35100,0,0},{35736,264,0},
+                {36000,900,0},{36000,9000,0}};
+            if((P-Route[Crossing]).Size()<285)
+            {
+                UE_LOG(LogTemp,Display,TEXT("TOKYO_TURN %d %s"),Crossing,*P.ToString());
+                if(Crossing==2 || Crossing==5)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/FString::Printf(TEXT("Interior%d.png"),Crossing)),true,false);
+                if(++Crossing==UE_ARRAY_COUNT(Route))
+                {
+                    UE_LOG(LogTemp,Display,TEXT("TOKYO_FINISH %.2f"),TourTime);
+                    PC->ConsoleCommand(TEXT("quit"));
+                    bTour=false;
+                    return;
+                }
+            }
+            const auto Target=GetActorTransform().InverseTransformPosition(Route[Crossing]);
+            Turn=FMath::Clamp(float(FMath::Atan2(Target.Y,Target.X)*2.2),-1.f,1.f);
+            Gas=Target.Size()<2700?.32f:.72f;
+        }
+        if(TourTime>145) PC->ConsoleCommand(TEXT("quit"));
+        if(LastSection!=Section)
+        {
+            LastSection=Section;
+            UE_LOG(LogTemp,Display,TEXT("TOKYO_STEP %d %s %.0f"),Section,*P.ToString(),Speed);
+            if(Section==2||Section==10||Section==21||Section==40||Section==0)
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/FString::Printf(TEXT("Ruta%d.png"),Section)),true,false);
+        }
+        if(Section==21 && P.X>=14900 && !bCrossShot)
+        {
+            bCrossShot=true;
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots/CruceTokyo.png")),true,false);
+        }
+    }
+    bool Request=Down(EKeys::F)||Down(EKeys::Gamepad_FaceButton_Left);
+    if(bServiceTest)
+    {
+        float Prev=TestTime;
+        TestTime+=FMath::Min(Dt,.1f);
+        if(Prev<3 && TestTime>=3)
+        {
+            SetActorLocationAndRotation({5600,-17228,0},FRotator::ZeroRotator);
+            Speed=640;
+            Steering=0;
+        }
+        Gas=TestTime<3?.48f:.32f;
+        if(TestTime>=3)
+        {
+            const FVector Aim=GetActorTransform().InverseTransformPosition(Tokyo::Pump);
+            Turn=FMath::Clamp(float(FMath::Atan2(Aim.Y,Aim.X)*1.6),-1.f,1.f);
+            Brake=GetActorLocation().X>=9230;
+        }
+        Request=TestTime<8 || TestTime>9;
+        for(float Mark:{1.8f,4.2f,11.f,15.f}) if(Prev<Mark && TestTime>=Mark)
+        {
+            UE_LOG(LogTemp,Display,TEXT("NIGHT_TEST %.1f %s speed=%.1f fuel=%.2f added=%.2f"),Mark,*GetActorLocation().ToString(),Speed,Fuel,Added);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
+               (Mark<2?TEXT("Lluvia.png"):Mark<5?TEXT("Hikari.png"):Mark<12?TEXT("Surtidor.png"):TEXT("Lleno.png"))),true,false);
+        }
+        if(TestTime>16) PC->ConsoleCommand(TEXT("quit"));
+    }
+    if(bCabinTest)
+    {
+        const float Prev=TestTime;
+        TestTime+=FMath::Min(Dt,.1f);
+        Gas=TestTime<4.5f?.65f:0.f;
+        Brake=TestTime>=4.5f;
+        Turn=TestTime>.6f && TestTime<.88f?.28f:TestTime>=.88f && TestTime<1.05f?-.28f:0.f;
+        if(Prev<2 && TestTime>=2) WiperMode=2;
+        if(Prev<4 && TestTime>=4) bRain=false;
+        if(Prev<5 && TestTime>=5) WiperMode=0;
+        if(Prev<6 && TestTime>=6) SetView(0);
+        if(Prev<7 && TestTime>=7) SetView(4);
+        for(float Mark:{.85f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
+        {
+            UE_LOG(LogTemp,Display,TEXT("CABIN_SAMPLE %.2f view=%d kmh=%.1f rpm=%.0f wheel=%.1f sweep=%.2f"),Mark,View,Speed*.036f,RPM,WheelTurn,LastSweep);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
+                (Mark<1?TEXT("Volante.png"):Mark<2?TEXT("Cabina.png"):Mark<4?TEXT("Barrido.png"):Mark<6?TEXT("Seco.png"):Mark<7?TEXT("Exterior.png"):TEXT("RegresoCabina.png"))),true,false);
+        }
+        if(TestTime>8.4f) PC->ConsoleCommand(TEXT("quit"));
+    }
+    if(bTokyo) UpdateStreet(FMath::Min(Dt,.1f));
     float Remaining=FMath::Min(Dt,.1f);
     while(Remaining>0)
     {
@@ -241,6 +438,8 @@ void AKitsune::Tick(float Dt)
         Drive(Step,Gas,Turn,Brake);
         Remaining-=Step;
     }
+    if(bTokyo) Service(FMath::Min(Dt,.1f),Request);
+    if(InCabin()) CockpitTick(FMath::Min(Dt,.1f));
     MixEngine(bBraking?0.f:FMath::Abs(Gas));
     PC->SetControlRotation(GetActorRotation());
 }
@@ -251,6 +450,34 @@ void AShotoHUD::DrawHUD()
     auto* Car=Cast<AKitsune>(GetOwningPawn());
     if(!Car||!Car->bHUD||!Canvas) return;
     const float S=Canvas->SizeY/900.f;
+    if(Car->InCabin())
+    {
+        DrawRect(FLinearColor(0,0,0,.68f),22*S,22*S,309*S,38*S);
+        const FString Status=FString::Printf(TEXT("V  Vista     B  Limpia  %s     %.1f L"),
+          Car->WiperMode==0?TEXT("OFF"):Car->WiperMode==1?TEXT("AUTO"):TEXT("HI"),Car->Fuel);
+        DrawText(Status,FLinearColor::White,35*S,30*S,GEngine->GetMediumFont(),S);
+        if(!Car->Prompt.IsEmpty()) DrawText(Car->Prompt,FLinearColor::White,32*S,70*S,GEngine->GetMediumFont(),S);
+        return;
+    }
+    if(Car->bTokyo)
+    {
+        auto Map=[S](FVector P){return FVector2D(53+P.X*.005,191+P.Y*.005)*S;};
+        DrawRect(FLinearColor(.003f,.008f,.015f,.75f),28*S,88*S,229*S,206*S);
+        for(auto Road:Tokyo::City().Streets)
+        {
+            auto A=Map(Road.A),B=Map(Road.B);
+            DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.54f,.65f,.7f),4*S);
+        }
+        const auto Pump=Map(Tokyo::Pump);
+        DrawRect(FLinearColor(.02f,.85f,.55f),Pump.X-7*S,Pump.Y-8*S,14*S,15*S);
+        DrawText(TEXT("F"),FLinearColor::Black,Pump.X-4*S,Pump.Y-10*S,GEngine->GetMediumFont(),S);
+        const auto P=Map(Car->GetActorLocation());
+        for(int I:{-1,1})
+        {
+            FVector D=FRotator(0,Car->GetActorRotation().Yaw+I*145,0).Vector();
+            DrawLine(P.X,P.Y,P.X+D.X*13*S,P.Y+D.Y*13*S,FLinearColor(1,.18f,.02f),5*S);
+        }
+    }
     const float X=Canvas->SizeX-330*S,Y=Canvas->SizeY-156*S;
     const FLinearColor Paper(.9f,.92f,.83f),Red(1,.13f,.055f),Ink(.005f,.008f,.012f,.82f);
     auto Label=[&](FString Text,float A,float B,float Scale,FLinearColor Color){
@@ -277,7 +504,13 @@ void AShotoHUD::DrawHUD()
     Label(Car->Gear<0?TEXT("R"):Car->Gear==0?TEXT("N"):FString::FromInt(Car->Gear),X+241*S,Y+32*S,2.6f,Red);
     Label(FString::Printf(TEXT("KITSUNE   /   %04d RPM"),int(Car->RPM)),X+17*S,Y+94*S,1,Paper);
     DrawRect(Ink,28*S,25*S,305*S,49*S);
-    Label(TEXT("MATSUKAGE    /    TOKYO  1996"),42*S,38*S,1.1f,Paper);
-    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    ESP  Freno    C  Vista    L  Luces    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
+    Label(FString(Tokyo::DistrictName(Car->GetActorLocation()))+TEXT("   /   1996"),42*S,38*S,1.1f,Paper);
+    if(Car->bTokyo)
+    {
+        DrawRect(Ink,28*S,299*S,229*S,52*S);
+        Label(FString::Printf(TEXT("%.1f L   /   HIKARI  %.0f m"),Car->Fuel,(Car->GetActorLocation()-Tokyo::Pump).Size()/100),40*S,305*S,1,Paper);
+        DrawRect(Car->Fuel<8?Red:FLinearColor(.02f,.85f,.55f),40*S,336*S,205*S*Car->Fuel/50,5*S);
+    }
+    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    ESP  Freno    C  Vista    V  Cabina    L  Luces    P  Lluvia    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
         30*S,Canvas->SizeY-58*S,1.04f,Paper);
 }

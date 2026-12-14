@@ -1,0 +1,266 @@
+#include "Kitsune.h"
+#include "Camera/CameraComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "EngineUtils.h"
+
+namespace
+{
+    const FVector Eye(-36,36,115);
+    // Coordinates on the raked windscreen, measured from the driver's eye.
+    FVector Glass(double Y,double Height) {return {119-.78*Height,Y,-18+.62578*Height};}
+    FVector Radial(double A,double R)
+    {
+        const double T=FMath::DegreesToRadians(A);
+        return {0,R*FMath::Sin(T),R*FMath::Cos(T)};
+    }
+}
+
+void AKitsune::SetView(int Index)
+{
+    if(Index==4 && !InCabin()) SavedView=View;
+    View=Index;
+    if(InCabin() && !Cabin) MakeCabin();
+    if(Cabin) Cabin->SetVisibility(InCabin(),true);
+    // Only the imported shell, rims and exterior trim are hidden. Keep headlamps active.
+    for(TActorIterator<AActor> It(GetWorld());It;++It)
+        if(It->ActorHasTag("KitsunePart"))
+            if(auto* Mesh=It->FindComponentByClass<UStaticMeshComponent>()) Mesh->SetVisibility(!InCabin());
+    for(auto* Part:Body->GetAttachChildren())
+        if(auto* Mesh=Cast<UStaticMeshComponent>(Part)) Mesh->SetVisibility(!InCabin());
+    Arm->bEnableCameraRotationLag=!InCabin();
+    Arm->TargetArmLength=View==0?548:View==1?715:View==3?442:0;
+    Arm->SetRelativeLocation(InCabin()?Eye:View==2?FVector(149,0,114):FVector(0,0,View==3?70:View==0?139:204));
+    Arm->SetRelativeRotation(FRotator(InCabin()?-11:View==2?-3:View==3?-9:View==0?-8:-12,View==3?-54:0,0));
+    Camera->SetFieldOfView(InCabin()?94:81);
+    Camera->PostProcessSettings.MotionBlurAmount=InCabin()?.08f:.23f;
+    LastSpeed=Speed;
+}
+
+void AKitsune::MakeCabin()
+{
+    auto Pivot=[&](USceneComponent* Parent,FVector P,FRotator R=FRotator::ZeroRotator){
+        auto* C=NewObject<USceneComponent>(this);
+        C->SetupAttachment(Parent);
+        C->SetRelativeLocationAndRotation(P,R);
+        C->RegisterComponent();
+        return C;
+    };
+    Cabin=Pivot(GetRootComponent(),Eye);
+    auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cabina.M_Cabina"));
+    auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* Cylinder=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    auto* Sphere=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    auto Finish=[&](FLinearColor Color,FLinearColor Light,float Rough=.68f){
+        auto* M=UMaterialInstanceDynamic::Create(Base,this);
+        M->SetVectorParameterValue(TEXT("Tono"),Color);
+        M->SetVectorParameterValue(TEXT("Luz"),Light);
+        M->SetScalarParameterValue(TEXT("Grano"),Rough);
+        return M;
+    };
+    auto* Ink=Finish({.006f,.006f,.009f},{.002f,.002f,.003f});
+    auto* Trim=Finish({.028f,.031f,.043f},{.009f,.012f,.019f});
+    auto* Pad=Finish({.018f,.021f,.026f},{.004f,.006f,.008f},.43f);
+    auto* Alloy=Finish({.16f,.17f,.19f},{.04f,.046f,.06f},.32f);
+    auto* Blue=Finish({.014f,.037f,.22f},{.003f,.008f,.023f},.18f);
+    auto* Amber=Finish({.2f,.06f,.01f},{2.6f,.76f,.12f});
+    auto* Red=Finish({.21f,.01f,.002f},{4,.073f,.009f});
+    auto* Ice=Finish({.02f,.24f,.2f},{.17f,1.5f,1.13f});
+    using Group=UInstancedStaticMeshComponent;
+    TArray<Group*> Batches;
+    auto Instances=[&](USceneComponent* Parent,UMaterialInterface* Mat,UStaticMesh* Shape){
+        auto* G=NewObject<Group>(this);
+        G->SetupAttachment(Parent);
+        G->SetStaticMesh(Shape);
+        G->SetMaterial(0,Mat);
+        G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        G->SetCastShadow(false);
+        G->SetAffectDistanceFieldLighting(false);
+        Batches.Add(G);
+        return G;
+    };
+    auto Piece=[&](USceneComponent* Parent,UMaterialInterface* Mat,FVector P,FVector Size,
+                   FRotator Rot=FRotator::ZeroRotator,UStaticMesh* Shape=nullptr){
+        if(!Shape) Shape=Cube;
+        Group* G=nullptr;
+        for(auto* Existing:Batches)
+            if(Existing->GetAttachParent()==Parent && Existing->GetStaticMesh()==Shape && Existing->GetMaterial(0)==Mat)
+            {G=Existing;break;}
+        if(!G) G=Instances(Parent,Mat,Shape);
+        G->AddInstance(FTransform(Rot,P,Size/100));
+    };
+    auto Line=[&](USceneComponent* Parent,UMaterialInterface* M,FVector A,FVector B,double W){
+        Piece(Parent,M,(A+B)*.5,{W,W,(B-A).Size()+W*.18},FRotationMatrix::MakeFromZ(B-A).Rotator(),Cylinder);
+    };
+    auto Text=[&](USceneComponent* Parent,FVector P,const FString& Message,float Size,FColor Color){
+        auto* T=NewObject<UTextRenderComponent>(this);
+        T->SetupAttachment(Parent);
+        T->SetRelativeLocationAndRotation(P,FRotator(0,180,0));
+        T->SetHorizontalAlignment(EHTA_Center);
+        T->SetVerticalAlignment(EVRTA_TextCenter);
+        T->SetTextRenderColor(Color);
+        T->SetWorldSize(Size);
+        T->SetText(FText::FromString(Message));
+        T->RegisterComponent();
+        return T;
+    };
+    // Hood, dashboard crash pad, A pillars and door caps.
+    Piece(Cabin,Blue,{172,-36,-26},{117,176,7},{-5,0,0});
+    Piece(Cabin,Trim,{93,-36,-36},{44,170,31});
+    Piece(Cabin,Pad,{81,-36,-24},{36,169,8});
+    Line(Cabin,Trim,{64,-120,-24},{64,48,-24},6);
+    Piece(Cabin,Ink,{80,-36,-48},{34,169,38});
+    Piece(Cabin,Pad,{21,-36,26},{96,168,6});
+    for(double Y:{-114.,42.})
+    {
+        Line(Cabin,Trim,Glass(Y,0),Glass(Y,70),8.5);
+        Line(Cabin,Ink,Glass(Y-4,0),Glass(Y-4,72),1.5);
+        Piece(Cabin,Trim,{33,Y,-46},{134,9,51});
+        Piece(Cabin,Pad,{37,Y,-22},{125,10,5});
+        Piece(Cabin,Alloy,{37,Y,-25},{117,11,.42});
+    }
+    // Centre stack and illuminated 1990s radio.
+    auto* Radio=Pivot(Cabin,{61,-35,-33},{-14,0,0});
+    Piece(Radio,Trim,{1,0,-2},{8,25,32});
+    for(int S:{-1,1})
+    {
+        Piece(Radio,Ink,{-3,S*6.,7},{1,10.9,6});
+        for(int I=-2;I<=2;I++) Piece(Radio,Trim,{-3.7,S*6.,7+I*1.04},{.65,10,.42});
+        Piece(Radio,Alloy,{-4,S*6.,6.8},{.42,2,.39});
+    }
+    Piece(Radio,Ink,{-3,0,-3},{1,23,11});
+    Piece(Radio,Pad,{-3.65,0,-1},{.5,14,3.5});
+    Text(Radio,{-4.1,0,-1},TEXT("FM   80.6"),2.1f,FColor(102,255,220));
+    for(int I=0;I<6;++I)
+    {
+        Piece(Radio,Trim,{-3.9,I*3.45-8.6,-6},{1,3,1.9});
+        Piece(Radio,Ice,{-4.45,I*3.45-8.6,-5.9},{.1,1,.15});
+    }
+    for(double Y:{-9.,9.})
+    {
+        Piece(Radio,Alloy,{-4,Y,-1},{3.1,3.1,1.4},{90,0,0},Cylinder);
+        Piece(Radio,Pad,{-5,Y,-1},{2.7,2.7,1.4},{90,0,0},Cylinder);
+        Piece(Radio,Amber,{-5.8,Y,-.12},{.1,.18,.55});
+    }
+    // Four mechanical instruments under a recessed binnacle.
+    auto* Cluster=Pivot(Cabin,{74,0,-26},{-17,0,0});
+    Piece(Cluster,Ink,{1,0,0},{4,43,18});
+    Piece(Cluster,Pad,{2,0,9},{18,42,2});
+    Line(Cluster,Trim,{-7,-20,9},{-7,20,9},2.1);
+    for(double Y:{-21.,21.}) Piece(Cluster,Pad,{0,Y,0},{13,2,18});
+    for(int I=0;I<4;I++)
+    {
+        const double Y=I==0?-7.:I==1?7.:I==2?17.25:-17.25;
+        const double R=I<2?6.48:3.16;
+        auto* Dial=Pivot(Cluster,{-1.2,Y,0});
+        Piece(Dial,Alloy,{0,0,0},{2*R,2*R,.42},{90,0,0},Cylinder);
+        Piece(Dial,Ink,{-.26,0,0},{2*R-.36,2*R-.36,.33},{90,0,0},Cylinder);
+        int Div=I==0?40:I==1?45:8;
+        for(int J=0;J<=Div;++J)
+        {
+            double A=(I<2?128.:84.)*(2.*J/Div-1);
+            bool Major=J%(I<2?5:4)==0;
+            const double H=Major?.75:.36;
+            Piece(Dial,(I==0 && J>=33)||(I==2 && J<2)||(I==3 && J>=7)?Red:Amber,
+                  FVector(-.48,0,0)+Radial(A,R-.37-H*.5),{.09,Major?.15:.085,H},{0,0,A});
+            if(Major && (I<2 || J!=4))
+            {
+                FString Number=I<2?FString::FromInt(J/5*(I?20:1)):I==2?(J?TEXT("F"):TEXT("E")):(J?TEXT("H"):TEXT("C"));
+                Text(Dial,FVector(-.52,0,0)+Radial(A,R-1.88),Number,I<2?1.26f:1.f,FColor(255,185,89));
+            }
+        }
+        Text(Dial,{-.53,0,I<2?-2.7:-1.35},I==0?TEXT("x1000"):I==1?TEXT("km/h"):I==2?TEXT("FUEL"):TEXT("TEMP"),.87f,FColor(255,173,78));
+        auto* Needle=Pivot(Dial,{-.66,0,0});
+        Hands.Add(Needle);
+        Piece(Needle,Red,{0,0,R*.36},{.15,.18,R*.99});
+        Piece(Needle,Trim,{-.19,0,0},{1.35,1.35,.31},{90,0,0},Cylinder);
+    }
+    ShiftIndicator=Text(Cluster,{-2,0,-5.5},TEXT("N"),2.6f,FColor(86,255,177));
+    // Steering column, stitched rim and drilled three-spoke hub.
+    auto* Column=Pivot(Cabin,{51,0,-32},{-19,0,0});
+    SteeringWheel=Pivot(Column,{0,0,0});
+    Piece(Column,Pad,{9,0,0},{11,11,17},{90,0,0},Cylinder);
+    for(int I=0;I<64;++I)
+    {
+        const double A=I*360./64;
+        Line(SteeringWheel,Pad,Radial(A,17.6),Radial(A+360./64,17.6),3.25);
+        Line(SteeringWheel,Alloy,FVector(-1.27,0,0)+Radial(A,16.59),FVector(-1.27,0,0)+Radial(A+3.3,16.59),.081);
+    }
+    Line(SteeringWheel,Amber,Radial(-1.5,17.6),Radial(1.5,17.6),3.38);
+    for(double A:{-103.,103.,180.})
+    {
+        Piece(SteeringWheel,Trim,Radial(A,10),{1.6,3.65,14},{0,0,A});
+        for(double D:{7.8,10.6,13.4}) Piece(SteeringWheel,Ink,FVector(-.85,0,0)+Radial(A,D),{1.48,1.48,.18},{90,0,0},Cylinder);
+    }
+    Piece(SteeringWheel,Alloy,{0,0,0},{11,11,2},{90,0,0},Cylinder);
+    Piece(SteeringWheel,Ink,{-1,0,0},{10.55,10.55,2},{90,0,0},Cylinder);
+    Piece(SteeringWheel,Trim,{-2,0,0},{7.8,7.8,1.4},{90,0,0},Cylinder);
+    Text(SteeringWheel,{-2.8,0,0},TEXT("KITSUNE"),1.34f,FColor(229,198,146));
+    for(int I=0;I<6;++I) Piece(SteeringWheel,Alloy,FVector(-2,0,0)+Radial(I*60,4.6),{.57,.57,.5},{90,0,0},Cylinder);
+    for(double Y:{-21.,21.})
+    {
+        Line(Column,Pad,{9,0,1},{8,Y,3},1.42);
+        Line(Column,Trim,{8,Y*.73,3},{8,Y,3},2.29);
+    }
+    for(double Y:{-37.,33.})
+    {
+        auto* Blade=Pivot(Cabin,Glass(Y,0));
+        Blades.Add(Blade);
+        Piece(Blade,Ink,{0,0,19},{1.1,1.45,38});
+        Piece(Blade,Pad,{.25,0,36},{1.5,1.25,51});
+        Piece(Blade,Alloy,{-.55,0,36},{.13,.19,48});
+    }
+    Beads=Instances(Cabin,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Llovizna.M_Llovizna")),Sphere);
+    FRandomStream Rand(1996);
+    for(int I=0;I<750;++I)
+    {
+        Water.Add({Rand.FRandRange(-108,39),Rand.FRandRange(2,64),Rand.FRandRange(0,1)});
+        Spots.Add(FTransform::Identity);
+    }
+    Beads->AddInstances(Spots,false,false,false);
+    for(auto* G:Batches) G->RegisterComponent();
+    UE_LOG(LogTemp,Display,TEXT("CABIN_READY dials=%d wipers=%d"),Hands.Num(),Blades.Num());
+}
+
+void AKitsune::CockpitTick(float Dt)
+{
+    WheelTurn=FMath::FInterpTo(WheelTurn,Steering*148.f,Dt,13.f);
+    SteeringWheel->SetRelativeRotation(FRotator(0,0,WheelTurn));
+    float Values[]={RPM/8000.f,FMath::Abs(Speed)*.036f/180.f,Fuel/50.f,.23f+.26f*FMath::Min(1.f,GetWorld()->GetTimeSeconds()/80.f)};
+    for(int I=0;I<4;I++) Hands[I]->SetRelativeRotation(FRotator(0,0,(I<2?128:84)*(2*Values[I]-1)));
+    ShiftIndicator->SetText(FText::FromString(Gear<0?TEXT("R"):Gear==0?TEXT("N"):FString::FromInt(Gear)));
+    const float Accel=FMath::Clamp((Speed-LastSpeed)/FMath::Max(.001f,Dt),-1500.f,800.f);
+    HeadPitch=FMath::FInterpTo(HeadPitch,Accel*.00065f,Dt,5);
+    Arm->SetRelativeRotation(FRotator(-11+HeadPitch,Steering*2.6,Steering*.75));
+    LastSpeed=Speed;
+    const FVector P=GetActorLocation();
+    bool Wet=bRain && bTokyo && !(FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
+        && !(FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
+    const bool Run=WiperMode==2 || (WiperMode==1 && Wet);
+    if(Run || Sweep>0)
+    {
+        Sweep+=Dt*(WiperMode==2?1.32f:.72f);
+        if(Sweep>=1) Sweep=Run?Sweep-1:0;
+    }
+    const float Angle=.023f+1.45f*(.5f-.5f*FMath::Cos(Sweep*2*PI));
+    const FVector Axis=Glass(-FMath::Cos(Angle),FMath::Sin(Angle))-Glass(0,0);
+    for(auto* Blade:Blades) Blade->SetRelativeRotation(FRotationMatrix::MakeFromZ(Axis).Rotator());
+    for(int I=0;I<Water.Num();I++)
+    {
+        auto& Drop=Water[I];
+        Drop.Z=FMath::Clamp(Drop.Z+Dt*(Wet?.42:-.48),-1.,1.);
+        for(double Y:{-37.,33.})
+        {
+            const double A=FMath::Atan2(Drop.Y,Y-Drop.X);
+            if(A>=FMath::Min(LastSweep,Angle)-.02 && A<=FMath::Max(LastSweep,Angle)+.02 &&
+               FMath::Square(Y-Drop.X)+Drop.Y*Drop.Y<3782) Drop.Z=-.05-.12*(I%6);
+        }
+        const double Radius=FMath::Max(0.,Drop.Z)*(.0013+.00044*(I%11));
+        Spots[I].SetLocation(Glass(Drop.X,Drop.Y));
+        Spots[I].SetScale3D({Radius*.5,Radius,Radius*1.32});
+    }
+    LastSweep=Angle;
+    Beads->BatchUpdateInstancesTransforms(0,Spots,false,true,true);
+}
