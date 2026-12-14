@@ -39,6 +39,8 @@ Para recorrer el paso bajo nivel, gira a la derecha en el primer cruce y luego a
 - Trabajo de mecánico con minijuego de diagnóstico.
 - Guardado automático local.
 - Motor con tono variable según las RPM simuladas y luces de freno dinámicas.
+- Tacómetro de aguja y lluvia con ondas en el asfalto mojado.
+- Nueve cruces con semáforos coordinados. El tráfico ambiental respeta las luces y guarda distancia en fila. El jugador y Akira pueden atravesar el tráfico ambiental.
 
 Puedes ejecutar las pruebas con `PROBAR_JUEGO.cmd`. Usan una partida temporal y simulan una carrera completa contra Akira.
 

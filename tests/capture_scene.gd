@@ -22,17 +22,23 @@ func _capture() -> void:
 	var rain = scene.get("rain_particles")
 	if rain is GPUParticles3D:
 		rain.visible = false
+		scene.asphalt.set_shader_parameter("raining", false)
 	var path := "res://artifacts/latest-render.png"
 	if "--tunnel" in OS.get_cmdline_user_args():
 		path = "res://artifacts/tunnel.png"
 		scene.player.reset_vehicle(Vector3(77.65, 0.1, 10), 0)
 		rain.visible = true
+		scene.asphalt.set_shader_parameter("raining", true)
 		for panel in scene.touring_panels:
 			panel.hide()
 		for frame in range(36):
 			await process_frame
 	elif "--grid" in OS.get_cmdline_user_args():
 		path = "res://artifacts/grid.png"
+		rain.visible = true
+		scene.asphalt.set_shader_parameter("raining", true)
+		rain.preprocess = 1.5
+		rain.restart()
 		scene.call("_start_race", 1000)
 	else:
 		Input.action_press("accelerate")

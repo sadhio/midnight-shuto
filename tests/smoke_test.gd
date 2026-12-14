@@ -108,6 +108,20 @@ func _run_tests() -> void:
 	_check(not game.race["active"] and game.modal_title.text == "DERROTA", "Akira completa el circuito")
 	_check(game.state["cash"] == 2000, "La derrota descuenta una sola apuesta")
 	_check(game.get_node("ShotoDistrict/Activity_race").visible, "Se puede volver a desafiar a Akira")
+	var sedan = game.traffic[0]
+	sedan.node.position = Vector3(-16, 0.05, -2.4)
+	sedan.controlled = true
+	sedan.velocity = 6.0
+	game.signal_time = 0.0
+	for tick in range(240):
+		game._process_traffic(1.0 / 60)
+	_check(absf(sedan.node.position.x + 7.8) < 0.05 and sedan.velocity < 0.1, "El tráfico se detiene antes del cruce en rojo")
+	game.signal_time = 10.0
+	_check(game._phase(true) == 2 and game._phase(false) == 2, "La intersección se despeja antes de cambiar de sentido")
+	game.signal_time = 12.0
+	for tick in range(90):
+		game._process_traffic(1.0 / 60)
+	_check(sedan.node.position.x > -6.0, "El tráfico vuelve a avanzar en verde")
 	game.player.engine_audio.stop()
 	game.player.engine_audio.stream = null
 	game.queue_free()

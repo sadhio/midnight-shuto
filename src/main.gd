@@ -17,6 +17,11 @@ var test_mode := "--test-mode" in OS.get_cmdline_user_args()
 var state: Dictionary = {}
 var locations: Array[Dictionary] = []
 var traffic: Array[Dictionary] = []
+const SIGNAL_X := [-80, 0, 40]
+const SIGNAL_Z := [-40, 0, 40]
+var signal_time := 0.0
+var asphalt: ShaderMaterial
+var lenses: Array[StandardMaterial3D] = []
 var nearby_location: Dictionary = {}
 var race: Dictionary = {"active": false}
 var job: Dictionary = {}
@@ -38,6 +43,7 @@ var hud_level: Label
 var hud_cash: Label
 var hud_speed: Label
 var hud_drivetrain: Label
+var tachometer := preload("res://src/tachometer.gd").new()
 var analog := ColorRect.new()
 var touring_panels: Array[Control] = []
 var hud_objective: Label
@@ -96,6 +102,7 @@ func _process(delta: float) -> void:
 			panel.visible = not panel.visible
 	if Input.is_action_just_pressed("toggle_rain") and job.is_empty() and not modal_overlay.visible:
 		rain_particles.emitting = not rain_particles.emitting
+		asphalt.set_shader_parameter("raining", rain_particles.emitting)
 		_show_toast("Lluvia activada" if rain_particles.emitting else "Lluvia desactivada")
 	_update_hud()
 	_update_nearby_location()
@@ -218,6 +225,7 @@ func _build_world() -> void:
 	_create_static_box(world, Vector3(210, 1, 210), Vector3(0, -0.53, 0), Color("#08131b"), true)
 
 	var road_material := _asphalt_material()
+	asphalt = road_material
 	var sidewalk_material := _concrete_material(Color("#555564"))
 	var line_material := _material(Color("#e6ac47"), 0.47)
 	for road_z in ROAD_POSITIONS:
@@ -607,10 +615,12 @@ func _build_skyline(world: Node3D) -> void:
 func _build_crossing_signals(world: Node3D) -> void:
 	var metal := _material(Color("#555968"), 0.35)
 	var casing := _material(Color("#191e26"), 0.45)
-	var green := _material(Color("#00af81"), 0.24, Color("#00ffc8"))
+	for axis in range(2):
+		for color in [Color("#00ffc8"), Color("#ffb11c"), Color("#ff2420")]:
+			lenses.append(_material(Color("#11171b"), 0.24, color))
 	var sign := _material(Color("#134cab"), 0.45, Color("#092762"))
-	for x in [-80, 0, 40]:
-		for z in [-40, 0, 40]:
+	for x in SIGNAL_X:
+		for z in SIGNAL_Z:
 			var pole := Node3D.new()
 			pole.position = Vector3(x - 5.55, 0, z - 5.55)
 			world.add_child(pole)
@@ -618,8 +628,17 @@ func _build_crossing_signals(world: Node3D) -> void:
 			_add_box_mesh(pole, Vector3(5.4, 0.11, 0.11), Vector3(2.65, 5.55, 0), metal)
 			_add_box_mesh(pole, Vector3(1.52, 0.55, 0.34), Vector3(4.45, 5.22, 0), casing)
 			for i in range(3):
-				var lens := _add_cylinder_mesh(pole, 0.175, 0.1, Vector3(3.99 + i * 0.46, 5.22, 0.18), green if i == 0 else metal)
+				var lens := _add_cylinder_mesh(pole, 0.175, 0.1, Vector3(3.99 + i * 0.46, 5.22, 0.18), lenses[i])
 				lens.rotation.x = PI / 2
+				lens.name = "Lens%d" % i
+			for turn in range(1, 4):
+				var opposite := pole.duplicate() as Node3D
+				opposite.rotation.y = turn * PI / 2
+				opposite.position = Vector3(x, 0, z) + opposite.basis * Vector3(-5.55, 0, -5.55)
+				if turn % 2 == 1:
+					for i in range(3):
+						opposite.get_node("Lens%d" % i).material_override = lenses[i + 3]
+				world.add_child(opposite)
 			_add_box_mesh(pole, Vector3(2.96, 1.12, 0.09), Vector3(1.91, 5.25, 0.15), sign)
 			var label := Label3D.new()
 			label.position = Vector3(1.91, 5.25, 0.21)
@@ -633,14 +652,15 @@ func _build_crossing_signals(world: Node3D) -> void:
 func _build_rain() -> void:
 	rain_particles = GPUParticles3D.new()
 	rain_particles.name = "NightRain"
-	rain_particles.amount = 900
+	rain_particles.amount = 4500
+	rain_particles.local_coords = true
 	rain_particles.lifetime = 1.8
 	rain_particles.preprocess = 1.8
 	rain_particles.randomness = 0.35
 	rain_particles.visibility_aabb = AABB(Vector3(-55, -30, -55), Vector3(110, 60, 110))
 	var process_material := ParticleProcessMaterial.new()
 	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process_material.emission_box_extents = Vector3(45, 1, 45)
+	process_material.emission_box_extents = Vector3(19, 1, 19)
 	process_material.direction = Vector3(0.08, -1.0, 0.02)
 	process_material.spread = 4.0
 	process_material.initial_velocity_min = 18.0
@@ -648,7 +668,7 @@ func _build_rain() -> void:
 	process_material.gravity = Vector3(1.6, -8.0, 0.4)
 	rain_particles.process_material = process_material
 	var drop := QuadMesh.new()
-	drop.size = Vector2(0.012, 0.45)
+	drop.size = Vector2(0.021, 0.31)
 	var drop_material := ShaderMaterial.new()
 	drop_material.shader = preload("res://src/rain.gdshader")
 	drop.material = drop_material
@@ -712,10 +732,16 @@ func _build_traffic(world: Node3D) -> void:
 			car.rotation.y = PI if direction > 0 else 0.0
 		traffic.append({
 			"node": car,
+			"velocity": 0.0,
+			"controlled": (road_lane(car, horizontal) in (SIGNAL_Z if horizontal else SIGNAL_X)),
 			"horizontal": horizontal,
 			"direction": direction,
 			"speed": randf_range(5.0, 8.5),
 		})
+
+
+func road_lane(car: Node3D, horizontal: bool) -> int:
+	return roundi((car.position.z if horizontal else car.position.x) / 40.0) * 40
 
 
 func _create_traffic_car(color: Color) -> Node3D:
@@ -726,21 +752,56 @@ func _create_traffic_car(color: Color) -> Node3D:
 	_add_box_mesh(car, Vector3(1.35, 0.48, 1.55), Vector3(0, 0.98, 0.1), glass)
 	_add_box_mesh(car, Vector3(1.39, 0.07, 1.58), Vector3(0, 1.24, 0.1), paint)
 	var tire := _material(Color("#11111a"), 0.8)
+	var tail := _material(Color.RED, 0.3, Color.RED)
+	car.set_meta("tail", tail)
+	var beam := SpotLight3D.new()
+	beam.position = Vector3(0, 0.68, -1.78)
+	beam.rotation.x = -0.12
+	beam.light_color = Color("#fff2d6")
+	beam.light_energy = 2.7
+	beam.spot_angle = 35
+	beam.spot_range = 13
+	car.add_child(beam)
 	for side in [-1, 1]:
 		for axle in [-1, 1]:
 			var wheel := _add_cylinder_mesh(car, 0.32, 0.2, Vector3(side * 0.75, 0.32, axle * 1.1), tire)
 			wheel.rotation.z = PI / 2
-		_add_box_mesh(car, Vector3(0.37, 0.13, 0.05), Vector3(side * 0.55, 0.64, 1.71), _material(Color.RED, 0.3, Color.RED))
+		_add_box_mesh(car, Vector3(0.37, 0.13, 0.05), Vector3(side * 0.55, 0.64, 1.71), tail)
 		_add_box_mesh(car, Vector3(0.37, 0.13, 0.05), Vector3(side * 0.55, 0.64, -1.71), _material(Color.WHITE, 0.3, Color("#ffefd1")))
 	if color == Color("#d4a928"):
 		_add_box_mesh(car, Vector3(0.56, 0.2, 0.27), Vector3(0, 1.37, 0), _material(Color.WHITE, 0.3, Color("#ffd059")))
 	return car
 
 
+func _phase(horizontal: bool) -> int:
+	var t := fmod(signal_time + (12.0 if horizontal else 0.0), 24.0)
+	return 0 if t < 7.5 else (1 if t < 9.0 else 2)
+
+
 func _process_traffic(delta: float) -> void:
+	signal_time = fmod(signal_time + delta, 24.0)
+	for i in lenses.size():
+		lenses[i].emission_energy_multiplier = 3.5 if i % 3 == _phase(i >= 3) else 0.01
 	for entry in traffic:
 		var node: Node3D = entry["node"]
-		var amount: float = entry["speed"] * entry["direction"] * delta
+		var horizontal: bool = entry.horizontal
+		var gap := 100.0
+		if entry.controlled and _phase(horizontal) != 0:
+			var pos := node.position.x if horizontal else node.position.z
+			for crossing in (SIGNAL_X if horizontal else SIGNAL_Z):
+				var distance: float = (crossing - pos) * entry.direction - 7.8
+				if distance >= 0:
+					gap = minf(gap, distance)
+		for other in traffic:
+			if other.node == node or horizontal != other.horizontal:
+				continue
+			var offset := node.to_local(other.node.global_position)
+			if absf(offset.x) < 1.8 and offset.z < 0:
+				gap = minf(gap, maxf(0, -offset.z - 5))
+		var target := minf(entry.speed, sqrt(7.0 * gap))
+		entry.velocity = move_toward(entry.velocity, target, delta * (3.6 if target < entry.velocity else 2.2))
+		node.get_meta("tail").emission_energy_multiplier = 4.0 if target < entry.speed else 0.85
+		var amount: float = minf(gap, entry.velocity * delta) * entry.direction
 		if entry["horizontal"]:
 			node.position.x += amount
 			if node.position.x > 104: node.position.x = -104
@@ -837,7 +898,12 @@ func _build_ui() -> void:
 	minimap.size = Vector2(220, 220)
 	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(minimap)
-	touring_panels = [hud_panel, objective_panel, minimap, hud_speed, hud_drivetrain]
+	tachometer.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	tachometer.position = Vector2(-210, -278)
+	tachometer.size = Vector2(184, 184)
+	tachometer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(tachometer)
+	touring_panels = [hud_panel, objective_panel, minimap, hud_speed, hud_drivetrain, tachometer]
 
 	prompt_label = _label("", 20, Color("#ffffff"))
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -995,6 +1061,9 @@ func _update_hud() -> void:
 
 
 func _on_speed_updated(kmh: int) -> void:
+	if tachometer.rpm != player.displayed_rpm:
+		tachometer.rpm = player.displayed_rpm
+		tachometer.queue_redraw()
 	if is_instance_valid(hud_speed):
 		hud_speed.text = "%03d km/h" % kmh
 	if is_instance_valid(hud_drivetrain):
