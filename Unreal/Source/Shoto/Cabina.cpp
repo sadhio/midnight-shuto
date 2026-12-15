@@ -68,7 +68,7 @@ void AKitsune::MakeCabin()
     auto* Ink=Finish({.006f,.006f,.009f},{.002f,.002f,.003f});
     auto* Trim=Finish({.031f,.036f,.049f},{.012f,.016f,.024f},.62f,72);
     auto* Pad=Finish({.025f,.027f,.032f},{.007f,.009f,.012f},.49f,32);
-    auto* Hide=Finish({.08f,.066f,.052f},{.021f,.017f,.015f},.48f,52);
+    auto* Hide=Finish({.057f,.061f,.068f},{.019f,.020f,.024f},.58f,92);
     auto* Piping=Finish({.34f,.11f,.025f},{.21f,.048f,.012f},.56f);
     auto* Denim=Finish({.055f,.072f,.10f},{.016f,.023f,.039f},.83f,65);
     auto* Alloy=Finish({.16f,.17f,.19f},{.04f,.046f,.06f},.32f);
@@ -225,16 +225,16 @@ void AKitsune::MakeCabin()
         Line(Column,Trim,{8,Y*.73,3},{8,Y,3},2.29);
     }
     // Five-speed H pattern with a short leather boot on the centre tunnel.
-    Piece(Cabin,Pad,{36,-25,-52},{39,18,18},{-9,0,0});
-    Piece(Cabin,Alloy,{39,-25,-42},{16,14,.7});
+    Piece(Cabin,Pad,{40,-34,-53},{39,18,18},{-9,0,0});
+    Piece(Cabin,Alloy,{43,-34,-43},{16,14,.7});
     for(int I=0;I<6;I++)
-        Piece(Cabin,I%2?Trim:Pad,{39,-25,-41.6+I*.84},{14.-I*1.55,12.-I*1.32,1.55},{0,0,0},Cylinder);
-    Shifter=Pivot(Cabin,{39,-25,-40});
+        Piece(Cabin,I%2?Trim:Pad,{43,-34,-42.6+I*.84},{14.-I*1.55,12.-I*1.32,1.55},{0,0,0},Cylinder);
+    Shifter=Pivot(Cabin,{43,-34,-41});
     Piece(Shifter,Alloy,{0,0,7},{1.58,1.58,12},{0,0,0},Cylinder);
     Piece(Shifter,Ink,{0,0,12},{3.45,3.45,4},{0,0,0},Cylinder);
     Piece(Shifter,Hide,{0,0,14.6},{5.6,5.6,6.2},{0,0,0},Sphere);
-    Piece(Shifter,Alloy,{-.35,0,16.87},{3.8,3.8,.46},{56,0,0},Cylinder);
-    auto* Cap=Pivot(Shifter,{-.75,0,17.15},{-56,0,0});
+    auto* Cap=Pivot(Shifter,{-2.05,0,16.66},{-45,0,0});
+    Piece(Cap,Alloy,{.14,0,0},{4.05,4.05,.42},{90,0,0},Cylinder);
     Piece(Cap,Ink,{0,0,0},{3.45,3.45,.32},{90,0,0},Cylinder);
     Text(Cap,{-.22,0,.86},TEXT("1 3 5"),.66f,FColor(235,221,180));
     Text(Cap,{-.22,0,-.86},TEXT("2 4 R"),.66f,FColor(235,221,180));
@@ -253,7 +253,7 @@ void AKitsune::MakeCabin()
         Piece(Sleeve,Pad,{0,0,.94},{8.6,8.6,.13},{0,0,0},Cylinder);
         Piece(Sleeve,Piping,{0,0,.90},{8.73,8.73,.012},{0,0,0},Cylinder);
         Piece(Palm,Pad,{-5,S*2.65,-3.7},{8.4,6.7,7.3},{33,0,0},Sphere);
-        Piece(Palm,Hide,{-2.9,S*2.16,-.7},{7.3,6.2,10.6},{21,0,0},Sphere);
+        Piece(Palm,Hide,{-2.9,S*2.16,-.7},{6.8,5.75,10.2},{21,0,0},Sphere);
         Piece(Palm,Pad,{-4.25,S*3.52,-1.1},{4.4,4.4,8.9},{22,0,0},Sphere);
         Piece(Palm,Hide,{-5.95,S*3.6,-1.7},{1.14,3.5,6.55},{19,0,0},Sphere);
         for(int J=-1;J<=1;J++)
@@ -275,6 +275,9 @@ void AKitsune::MakeCabin()
         Piece(Palm,Hide,{-2.06,-S*2.45,2.7},{5.1,2.77,2.97},{28,-S*7.,0},Sphere);
         Piece(Palm,Pad,{-.64,-S*2.41,3.55},{2.77,2.57,2.24},{0,0,0},Sphere);
         Line(Palm,Piping,{-6.8,S*2.2,-4.45},{-6.45,S*4.95,-3.85},.28);
+        for(int J=0;J<8;J++)
+            Line(Palm,Alloy,{-6.34+.16*J,S*2.47,-2.9+.57*J},{-6.24+.16*J,S*2.47,-2.6+.57*J},.084);
+        Piece(Palm,Piping,{-6.58,S*3.9,-2.3},{.25,2.72,.72},{18,0,0});
     }
     Piece(Cabin,Ink,{60,31,-26},{4,15,11});
     for(int I=0;I<6;I++) Piece(Cabin,Trim,{57.95,31,-29.6+I*1.42},{.8,13,.64});
@@ -361,9 +364,7 @@ void AKitsune::CockpitTick(float Dt)
     HeadPitch=FMath::FInterpTo(HeadPitch,Accel*.00065f,Dt,5);
     Arm->SetRelativeRotation(FRotator(-12+HeadPitch,Steering*2.6,Steering*.75));
     LastSpeed=Speed;
-    const FVector P=GetActorLocation();
-    bool Wet=bRain && bTokyo && !(FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
-        && !(FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
+    const bool Wet=bRain && bTokyo && !UnderCover();
     const bool Run=WiperMode==2 || (WiperMode==1 && Wet);
     if(Run || Sweep>0)
     {

@@ -13,6 +13,7 @@
 #include "UnrealClient.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "Misc/FileHelper.h"
 
 AShotoGameMode::AShotoGameMode()
 {
@@ -103,19 +104,48 @@ void AKitsune::BeginPlay()
     if(bCabinTest) SetView(4);
     Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(24000);
-    Wave->NumChannels=1;
+    Wave->NumChannels=2;
     Wave->Duration=INDEFINITELY_LOOPING_DURATION;
     Motor->SetSound(Wave);
     MixEngine(0);
     Motor->Play();
+    if(bCabinTest) CheckRainSound();
+}
+
+bool AKitsune::UnderCover() const
+{
+    const FVector P=GetActorLocation();
+    return (FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
+        || (FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
+}
+
+void AKitsune::CheckRainSound()
+{
+    // Exercise the same generator on headless runs, which have no audio device.
+    FRainSynth Preview;
+    TArray<int16> PCM;
+    constexpr int N=24000;
+    PCM.SetNumUninitialized(6*N*2);
+    for(int Sec=0;Sec<6;++Sec)
+    {
+        int16* Data=PCM.GetData()+Sec*N*2;
+        Preview.Render(Data,N,Sec<3?1.f:Sec<5?.13f:0.f,Sec>0,.48f);
+        double Power=0;
+        for(int J=N;J<2*N;J++) Power+=double(Data[J])*Data[J];
+        UE_LOG(LogTemp,Display,TEXT("RAIN_AUDIO sec=%d rms=%.2f"),Sec,FMath::Sqrt(Power/N));
+    }
+    FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*2),
+        *(FPaths::ProjectSavedDir()/TEXT("Lluvia.pcm")));
 }
 
 void AKitsune::MixEngine(float Load)
 {
     // Continuous crank phase prevents clicks through gear changes.
-    const int32 Count=2400-Wave->GetAvailableAudioByteCount()/2;
+    const int32 Count=2400-Wave->GetAvailableAudioByteCount()/4;
     if(Count<=0) return;
-    int16 Buffer[2400];
+    int16 Buffer[4800];
+    const float Rain=bRain && bTokyo && !bMuted?(UnderCover()?.13f:1.f):0.f;
+    WeatherAudio.Render(Buffer,Count,Rain,InCabin(),FMath::Abs(Speed)/2450.f);
     for(int i=0;i<Count;++i)
     {
         AudioRPM+=(RPM-AudioRPM)*.0011f;
@@ -125,9 +155,10 @@ void AKitsune::MixEngine(float Load)
         float Cycle=Phase*2.f+.045f*FMath::Sin(Phase);
         float Sample=FMath::Sin(Cycle)+.45f*FMath::Sin(Cycle*2.f)+.24f*FMath::Sin(Cycle*3.f)
             +(.06f+.11f*Load)*FMath::Sin(Cycle*5.f)+.15f*FMath::Sin(Phase);
-        Buffer[i]=int16(Volume*Sample*32767);
+        for(int J=2*i;J<2*i+2;++J)
+            Buffer[J]=int16(FMath::Clamp(Buffer[J]+Volume*Sample*32767,-32767.f,32767.f));
     }
-    Wave->QueueAudio(reinterpret_cast<const uint8*>(Buffer),Count*2);
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Buffer),Count*4);
 }
 
 void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)

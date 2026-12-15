@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
+#include "RainSynth.h"
 #include "Kitsune.generated.h"
 
 struct FStreetCar
@@ -81,6 +82,9 @@ private:
     UPROPERTY() TObjectPtr<class USoundWaveProcedural> Wave;
     float Phase=0, AudioRPM=900, Volume=0;
     bool bMuted=false;
+    FRainSynth WeatherAudio;
+    bool UnderCover() const;
+    void CheckRainSound();
     void MixEngine(float Load);
     float WheelAngle = 0, TestTime = 0;
     bool bTest = false, bLights = true;
