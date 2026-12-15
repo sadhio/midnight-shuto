@@ -19,6 +19,10 @@ Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faro
 | Espacio | Freno de mano |
 | C | Cambiar entre seguimiento, vista alta, capó, tres cuartos y conductor |
 | V | Entrar a la cabina o volver a la vista anterior |
+| G | Alternar entre automática y manual con el coche detenido |
+| Shift | Mantener pisado el embrague en manual |
+| 1 a 5 / N / 6 | Seleccionar marcha, neutro o reversa con el embrague pisado |
+| Q / E | Bajar o subir de marcha con el embrague pisado |
 | B | Cambiar el limpiaparabrisas entre automático, rápido y apagado |
 | T / R | Dar media vuelta instantánea / volver a la salida |
 | L / M / H | Alternar faros, sonido del motor y lluvia, o interfaz |
@@ -31,7 +35,16 @@ Con mando se asignaron gatillos, palanca izquierda, A para frenar, Y para cambia
 
 Pulsa **V** y después **H** para conducir sin superposiciones. El velocímetro, el tacómetro, el nivel de gasolina y la marcha siguen los valores del Kitsune. El reloj de temperatura simula el calentamiento desde el arranque. La radio es decorativa. La posición del conductor está a la derecha y el tráfico circula por la izquierda.
 
-La mano izquierda deja el volante para mover la palanca durante los cambios automáticos y vuelve al aro. El pomo tiene un patrón clásico de cinco marchas. La transmisión arcade sigue utilizando tres relaciones hacia delante y marcha atrás.
+La mano izquierda deja el volante para cambiar de marcha y vuelve al aro. La palanca sigue la H del pomo. El indicador verde muestra la marcha engranada. SHIFT avisa al acercarse al límite de revoluciones.
+
+### Primera salida en manual
+
+1. El juego arranca en automático. Detente y pulsa **G** para pasar a MT5 en punto muerto.
+2. Mantén **Shift**, pulsa **1**, empieza a acelerar con **W** y suelta Shift. El embrague se acopla progresivamente. La barra EMB indica cuánto está pisado.
+3. Para cambiar, suelta W, mantén Shift, pulsa **2** y vuelve a acelerar al soltar Shift. Puedes seleccionar las cinco marchas directamente o usar Q y E.
+4. Frena con **S** y pisa Shift antes de detenerte para evitar que se cale. Si se cala, vuelve a pisar Shift para arrancar con asistencia. Para retroceder, detente, selecciona **Shift + 6** y acelera con **W**.
+
+En mando usa cruceta abajo para cambiar de modo, LB para el embrague y cruceta izquierda o derecha para bajar o subir una posición en la secuencia R, N, 1, 2, 3, 4, 5. En manual, el gatillo izquierdo solo frena. Los cambios sin embrague, la reversa en marcha y las reducciones con exceso de RPM se bloquean. El embrague es digital con acople gradual y la velocidad máxima sigue siendo 88 km/h.
 
 El modo AUTO responde a la lluvia y a las zonas cubiertas. HI mantiene el barrido y OFF deja que se acumulen gotas. Al apagarlo las escobillas completan el ciclo y vuelven a la base. Pulsa P para cambiar el clima. El cristal y las gotas emplean refracción de pantalla. AcabadoInterior.py genera los materiales de vidrio, gotas y cuero.
 
@@ -54,7 +67,8 @@ El retrovisor usa una cámara orientada hacia atrás. Se actualiza únicamente e
 
 [Galería de conducción y vistas del distrito](Galeria.html). Con el editor cerrado y el módulo compilado, ejecuta desde esta carpeta en PowerShell:
 
-- `./VerificarCabina.ps1` comprueba volante, relojes, retorno de las escobillas, cámara y niveles de lluvia. Reemplaza las cinco primeras capturas y el WAV de muestra. Cabina.py reconstruye los materiales de cabina y retrovisor si hace falta.
+- `./VerificarManual.ps1` conduce en Aoba, prueba el embrague, calado, rearranque, cinco relaciones, bloqueos y reversa. Genera Quinta y Manual.
+- `./VerificarCabina.ps1` comprueba volante, relojes, retorno de las escobillas, cámara y niveles de lluvia. Actualiza cinco capturas y el WAV de muestra. Cabina.py reconstruye los materiales de cabina y retrovisor. Guante.py genera la malla de las palmas.
 - `./VerificarHikari.ps1` comprueba la carga de tráfico, lluvia y pintura. Conduce en Matsukage, coloca el auto en la aproximación a Hikari y prueba la entrada, el frenado y la carga. Reemplaza las cuatro capturas siguientes.
 - `./VerificarTokyo.ps1` recorre el anillo sin tráfico y tres giros interiores. Reemplaza las ocho capturas siguientes.
 - `./VerificarConduccion.ps1` prueba el tramo original. Con `-SoloRegistro` se revisan los registros existentes.
