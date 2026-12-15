@@ -153,7 +153,8 @@ void AKitsune::MoveWalkers(float Dt)
             if(W.Role==1) Swing=48;
             else if(W.Role && J && (P-GetActorLocation()).Size()<840) Swing=131+FMath::Sin(Time*5)*12;
             else if(!W.Role && J && bRain) Swing=17;
-            W.Arms[J]->SetRelativeRotation(FRotator(Swing,0,0));
+            const double WaveOut=W.Role>1 && J && Swing>90?28:0;
+            W.Arms[J]->SetRelativeRotation(FRotator(Swing,WaveOut,0));
         }
     }
 }

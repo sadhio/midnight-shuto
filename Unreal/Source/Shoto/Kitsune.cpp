@@ -2,6 +2,7 @@
 #include "Tokyo.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -90,6 +91,19 @@ void AKitsune::BeginPlay()
     for(TActorIterator<AActor> It(GetWorld());It;++It)
     {
         AActor* Part=*It;
+        // Noche.py also placed a white plate backing at the original parked pose.
+        if(bTokyo && Part->GetActorLocation().Equals(FVector(-350,1498,65),.1))
+        {
+            if(auto* Mesh=Part->FindComponentByClass<UStaticMeshComponent>())
+            {
+                // SetView toggles every tagged mesh when switching cameras.
+                Part->Tags.Remove(TEXT("KitsunePart"));
+                Mesh->SetVisibility(false);
+                Mesh->SetHiddenInGame(true);
+                Part->SetActorEnableCollision(false);
+                continue;
+            }
+        }
         if(!Part->ActorHasTag(TEXT("KitsunePart"))) continue;
         USceneComponent* Parent=Body;
         for(int i=0;i<4;++i)

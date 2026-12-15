@@ -55,6 +55,17 @@ void AKitsune::DressCity()
     for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
     {
         auto* Mesh=It->GetStaticMeshComponent();
+        if(It->ActorHasTag("RoadMat05"))
+        {
+            // The source street mesh also contained the parked car's plate.
+            if(auto* Lines=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Shoto/Paint/WhiteLines/StaticMeshes/WhiteLines.WhiteLines")))
+            {
+                auto* PaintMaterial=Mesh->GetMaterial(0);
+                Mesh->SetMobility(EComponentMobility::Movable);
+                Mesh->SetStaticMesh(Lines);
+                Mesh->SetMaterial(0,PaintMaterial);
+            }
+        }
         if(It->ActorHasTag("RoadMat14")) Red=Mesh->GetMaterial(0);
         if(It->ActorHasTag("RoadMat08")) White=Mesh->GetMaterial(0);
         if(It->ActorHasTag("RoadMat04")) Amber=Mesh->GetMaterial(0);
