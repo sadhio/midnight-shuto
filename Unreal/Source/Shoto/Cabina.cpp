@@ -33,11 +33,31 @@ void AKitsune::SetView(int Index)
             if(auto* Mesh=It->FindComponentByClass<UStaticMeshComponent>()) Mesh->SetVisibility(!InCabin());
     for(USceneComponent* Part:Body->GetAttachChildren())
         if(auto* Mesh=Cast<UStaticMeshComponent>(Part)) Mesh->SetVisibility(!InCabin());
+    for(auto& Hub:Wheels)
+        for(USceneComponent* Part:Hub->GetAttachChildren())
+            if(Part->GetOwner()==this) Part->SetVisibility(!InCabin());
     Arm->bEnableCameraRotationLag=!InCabin();
     Arm->TargetArmLength=View==0?548:View==1?715:View==3?442:0;
     Arm->SetRelativeLocation(InCabin()?Eye:View==2?FVector(149,0,114):FVector(0,0,View==3?70:View==0?139:204));
     Arm->SetRelativeRotation(FRotator(InCabin()?-11:View==2?-3:View==3?-9:View==0?-8:-12,View==3?-54:0,0));
-    Camera->SetFieldOfView(InCabin()?94:81);
+    const bool Portrait=View==3||View==5;
+    if(Portrait)
+    {
+        Arm->bEnableCameraRotationLag=false;
+        Arm->TargetArmLength=View==3?486:515;
+        Arm->SetRelativeLocation(FVector(0,0,View==3?85:72));
+        Arm->SetRelativeRotation(View==3?FRotator(4,-39,-1.7):FRotator(-7,148,0));
+    }
+    Camera->SetFieldOfView(InCabin()?94:Portrait?58:81);
+    auto& Film=Camera->PostProcessSettings;
+    Film.bOverride_VignetteIntensity=Portrait;
+    Film.VignetteIntensity=.44f;
+    Film.bOverride_FilmGrainIntensity=Portrait;
+    Film.FilmGrainIntensity=.31f;
+    Film.bOverride_ColorSaturation=Portrait;
+    Film.ColorSaturation=FVector4(.91,.94,.92,.83);
+    Film.bOverride_SceneFringeIntensity=Portrait;
+    Film.SceneFringeIntensity=.62f;
     Camera->PostProcessSettings.MotionBlurAmount=InCabin()?.08f:.23f;
     LastSpeed=Speed;
 }

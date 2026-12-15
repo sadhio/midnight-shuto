@@ -198,6 +198,18 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
             (TestTime<22?TEXT("Kiba.png"):TEXT("Sumire.png"))),true,false);
     if(At(25))
     {
+        bHUD=false;
+        SetActorLocationAndRotation(Tokyo::Pump,FRotator::ZeroRotator);
+        SetView(3);
+    }
+    if(At(27)) SetView(5);
+    if(At(26.8f)||At(28.8f))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
+            (TestTime<27?TEXT("Indigo.png"):TEXT("Frente.png"))),true,false);
+    if(At(30))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots/Apagado.png")),true,false);
+    if(At(30.4f))
+    {
         UE_LOG(LogTemp,Display,TEXT("JOBS_LOOP deliveries=%d yen=%d xp=%d"),Job.Deliveries,Job.Yen,Job.XP);
         GetWorld()->GetFirstPlayerController()->ConsoleCommand(TEXT("quit"));
     }

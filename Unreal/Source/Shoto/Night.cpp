@@ -94,17 +94,104 @@ void AKitsune::DressCity()
     // Body origin is 54 cm above the road.
     for(TActorIterator<AActor> It(GetWorld());It;++It)
         if(It->ActorHasTag("KitsunePart") && It->FindComponentByClass<UTextRenderComponent>()) It->SetActorHiddenInGame(true);
-    Tokyo::Graphic(Body,TEXT("Kitsune"),{-200,0,11},180,35,17);
-    Part(Body,Black,{-195,0,21},{11,37,2});
+    auto* Ruby=Finish({.155f,.003f,.005f});
+    auto* Alloy=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Aluminio.M_Aluminio"));
+    auto* Graphite=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Grafito.M_Grafito"));
+    auto* Bronze=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Bronce.M_Bronce"));
+    // Retain the original hubs as animation pivots but replace their flat inserts.
+    for(TActorIterator<AActor> It(GetWorld());It;++It)
+        if(It->ActorHasTag("KitsunePart") && It->GetRootComponent() &&
+           Wheels.Contains(It->GetRootComponent()->GetAttachParent()))
+            It->SetActorHiddenInGame(true);
+    for(int I=0;I<4;I++)
+    {
+        auto* Hub=Wheels[I].Get();
+        double Side=I%2?1.:-1.;
+        auto Rim=[&](UMaterialInterface* M,double Offset,double D,double W,double X=0,double Z=0){
+            Part(Hub,M,{X,Side*Offset,Z},{D,D,W},{0,0,90},true);
+        };
+        Rim(Alloy,-1.4,44,5);
+        Rim(Graphite,.6,41,1.5);
+        Rim(Black,1.2,38,1);
+        Rim(Chrome,1.7,27,.6);
+        Rim(Graphite,2,17,.7);
+        Rim(Bronze,2.6,11,2.6);
+        Rim(Graphite,4,5.3,.6);
+        for(int J=0;J<5;J++)
+        {
+            const double A=J*72.+9;
+            auto Point=[&](double Angle,double Radius,double Depth){
+                const double T=FMath::DegreesToRadians(Angle);
+                return FVector(FMath::Cos(T)*Radius,Side*Depth,FMath::Sin(T)*Radius);
+            };
+            auto Spoke=[&](FVector P,FVector Q,double W){
+                Part(Hub,Bronze,(P+Q)*.5,{(P-Q).Size()+.5,1.65,W},(Q-P).Rotation());
+            };
+            Spoke(Point(A,4,3.2),Point(A,10,3.6),3.8);
+            for(int Sign:{-1,1}) Spoke(Point(A,9,3.6),Point(A+Sign*15,20.6,1.8),1.86);
+            FVector Bolt=Point(A+36,4,4.1);
+            Rim(Alloy,4.2,1.45,1.2,Bolt.X,Bolt.Z);
+            for(int K=0;K<3;K++)
+            {
+                FVector Vent=Point(A+K*24,12,2.1);
+                Rim(Black,2.1,1.06,.31,Vent.X,Vent.Z);
+            }
+        }
+    }
+    auto* Lens=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cabina.M_Cabina")),this);
+    Lens->SetVectorParameterValue(TEXT("Tono"),FLinearColor(.37f,.005f,.002f));
+    Lens->SetVectorParameterValue(TEXT("Luz"),FLinearColor(3.2f,.025f,.005f));
+    Lens->SetScalarParameterValue(TEXT("Grano"),.17f);
+    StopRings=Lens;
+    Projectors=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cabina.M_Cabina")),this);
+    Projectors->SetVectorParameterValue(TEXT("Tono"),FLinearColor(.11f,.12f,.14f));
+    Projectors->SetVectorParameterValue(TEXT("Luz"),FLinearColor(9.f,7.9f,5.8f));
+    Projectors->SetScalarParameterValue(TEXT("Grano"),.11f);
+    Part(Body,Graphite,{188,47,-14},{5,34,17},{0,-10,0});
+    Tokyo::Graphic(Body,TEXT("Kitsune"),{191.1,46.4,-14},-10,32,15.5);
+    Part(Body,Black,{-198,0,11},{4,38,19});
+    Tokyo::Graphic(Body,TEXT("Kitsune"),{-200.2,0,11},180,35,17);
+    Part(Body,Black,{-196,0,21},{10,38,1.8});
+    Part(Body,Black,{-187,0,26},{3,61,.8});
     Part(Body,Chrome,{-193,0,29},{4,14,2});
     Part(Body,Red,{-151,0,41},{3,34,2.3});
-    Part(Body,Black,{-186,0,-28},{17,162,9});
-    for(int N=-3;N<=3;N++) Part(Body,Black,{-186,17.*N,-33},{20,2,8});
+    Part(Body,Black,{-182,0,-25},{19,147,5});
+    for(int N=-3;N<=3;N++) Part(Body,Black,{-183,16.*N,-29},{19,1.2,6},{-9,0,0});
     for(int S:{-1,1})
     {
+        // Aim the projector barrels along the taper of the nose.
+        for(int Unit=0;Unit<2;Unit++)
+        {
+            FVector Center(Unit?168:172,S*(Unit?68.:52.),5.7);
+            FRotator Aim(0,S*10.,0);
+            auto Optic=[&](UMaterialInterface* M,double Offset,double Size,double Depth){
+                Part(Body,M,Center+Aim.Vector()*Offset,{Size,Size,Depth},{90,Aim.Yaw,0},true);
+            };
+            Optic(Graphite,0,9.8,5.5);
+            Optic(Alloy,2.6,8.6,.9);
+            Optic(Glass,3.2,7.2,.7);
+            Optic(Unit?Chrome:Projectors.Get(),3.7,Unit?4.8:5.7,.5);
+        }
+        Part(Body,Amber,{164,S*79.,5.4},{4,7,4},{0,S*21.,0});
         Part(Body,Black,{0,S*96.,-36},{170,10,7});
-        Part(Body,Chrome,{-191,S*63.,-25},{10,10,16},{90,0,0},true);
-        Part(Body,Black,{-198,S*63.,-25},{8,8,4},{90,0,0},true);
+        Part(Body,Graphite,{-191,S*63.,-22},{11,11,14},{90,0,0},true);
+        Part(Body,Alloy,{-197.5,S*63.,-22},{11.2,11.2,1.4},{90,0,0},true);
+        Part(Body,Black,{-197,S*63.,-22},{9.7,9.7,3},{90,0,0},true);
+        Part(Body,Chrome,{-200.6,S*12.,17},{1.2,1.2,.8},{90,0,0},true);
+        for(double Y:{41.,57.})
+        {
+            // Recessed reflector, illuminated annulus and a smaller central optic.
+            const double R=Y==41? .9:1.;
+            auto Disc=[&](UMaterialInterface* Mat,double X,double Diameter,double Depth){
+                Part(Body,Mat,{X,S*Y,29},{Diameter*R,Diameter*R,Depth},{90,0,0},true);
+            };
+            Disc(Black,-182.9,16.3,2.8);
+            Disc(Ruby,-184.5,14.5,.9);
+            Disc(Lens,-185.1,12.4,.6);
+            Disc(Ruby,-185.55,9.1,.45);
+            Disc(Lens,-185.9,6.8,.34);
+            Disc(Ruby,-186.15,4.4,.28);
+        }
         Part(Body,Black,{-29,S*86.,23},{16,2,3});
         Part(Body,Chrome,{-29,S*87.2,23.7},{12,1,1});
         Part(Body,Black,{-14,S*71.,50},{4,3,42},{0,0,-S*29.});

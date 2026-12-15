@@ -3,6 +3,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/TextRenderComponent.h"
 
 void Tokyo::Graphic(USceneComponent* Parent,const TCHAR* Name,FVector P,double Yaw,double Width,double Height)
@@ -406,7 +407,21 @@ void Tokyo::Network::Build(UWorld* World) const
             FuelBox(0,S*434+H*102,-474,48,36,10,9);
         }
         for(int N=-1;N<2;++N) FuelBox(8,S*655,N*464-344,543,824,28,6);
-        Glow(Pump+FVector(S*530,-213,432),FLinearColor(.62f,.86f,1),175,980);
+        auto* Strip=NewObject<URectLightComponent>(District);
+        Strip->SetupAttachment(Root);
+        Strip->SetMobility(EComponentMobility::Movable);
+        Strip->SetRelativeLocationAndRotation(Pump+FVector(S*211,33,501),FRotator(-90,90,0));
+        Strip->SetSourceWidth(378);
+        Strip->SetSourceHeight(28);
+        Strip->SetLightColor(FLinearColor(.78f,1,.94f));
+        Strip->SetIntensityUnits(ELightUnits::Candelas);
+        Strip->SetIntensity(117);
+        Strip->SetAttenuationRadius(1060);
+        Strip->SetMaxDrawDistance(4200);
+        Strip->SetCastShadows(true);
+        Strip->RegisterComponent();
+        FuelBox(8,S*211,33,507,378,18,4);
+        Glow(Pump+FVector(S*362,-317,253),FLinearColor(.6f,.79f,1),32,612);
     }
     FuelBox(0,-1840,-662,428,69,69,856);
     FuelBox(14,-1840,-662,832,69,436,255);

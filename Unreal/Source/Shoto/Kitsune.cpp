@@ -1,6 +1,7 @@
 #include "Kitsune.h"
 #include "Tokyo.h"
 #include "Camera/CameraComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -195,7 +196,10 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
 {
     if(bTokyo && Fuel<=0 && (!Manual || Throttle>0)) Throttle=0;
     Steering=FMath::FInterpTo(Steering,Turn,Dt,9.f);
+    const bool WasBraking=bBraking;
     bBraking=Handbrake || Throttle*Speed<0;
+    if(StopRings && WasBraking!=bBraking)
+        StopRings->SetVectorParameterValue(TEXT("Luz"),bBraking?FLinearColor(11,.12f,.018f):FLinearColor(3.2f,.025f,.005f));
     float Target=Throttle>0? 2450*Throttle : 680*Throttle;
     float Rate=bBraking?1340.f:(Throttle==0?198.f:(Throttle>0?685.f:410.f));
     if(Manual) ManualDrive(Dt,Throttle,Handbrake);
@@ -268,7 +272,7 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
         Gear=Speed< -2?-1:Speed<2?0:1+int(Kmh/31);
         RPM=FMath::FInterpTo(RPM,Gear==0?900.f:1350.f+FMath::Fmod(Kmh,31.f)*181,Dt,7.f);
     }
-    if(!InCabin()) Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
+    if(!InCabin() && View!=3 && View!=5) Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
     Prompt=FMath::Abs(Next.Y)>5000?TEXT("Fin del tramo   |   T  dar vuelta"):TEXT("");
     if(bTokyo)
     {
@@ -361,12 +365,14 @@ void AKitsune::Tick(float Dt)
         if(Manual) Gear=0;
     }
     if(Press(EKeys::H)) bHUD=!bHUD;
+    if(Press(EKeys::O)) SetView(View==3?5:View==5?0:3);
     if(Press(EKeys::M)) bMuted=!bMuted;
     if(Press(EKeys::Escape) && GetWorld()->WorldType==EWorldType::Game) PC->ConsoleCommand(TEXT("quit"));
-    if(Press(EKeys::L))
+    if(Press(EKeys::L) || (JobsTest && TestTime>=29 && bLights))
     {
         bLights=!bLights;
         for(auto& Beam:Head) Beam->SetVisibility(bLights);
+        if(Projectors) Projectors->SetVectorParameterValue(TEXT("Luz"),bLights?FLinearColor(9,7.9f,5.8f):FLinearColor::Black);
     }
     if(Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top)||
        (bTest && ((View==0 && TestTime>=11.1f)||(View==1 && TestTime>=14.8f))) ||
