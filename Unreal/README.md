@@ -10,7 +10,7 @@ Circula por la **izquierda**. En el anillo exterior hay 18 vehículos en ambos s
 
 **Hikari Oil** queda a la izquierda tras la primera curva, antes del cruce. La F verde marca la gasolinera. El tablero muestra la distancia en línea recta. Entra por el lateral abierto y detente entre las líneas amarillas. Mantén F o X del mando para repostar. El depósito admite 50 L y se llena a 4 L/s. Por ahora es gratis, con consumo acelerado para probar el circuito. Si se agota, pulsa R para recibir asistencia en el surtidor.
 
-Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faroles y Aoba tiene torres de luz fría. P alterna la lluvia visual. El asfalto conserva su acabado mojado y la adherencia permanece igual.
+Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faroles y Aoba tiene torres de luz fría. P alterna la lluvia y su sonido. El asfalto conserva su acabado mojado y la adherencia permanece igual.
 
 | Tecla | Acción |
 |---|---|
@@ -21,7 +21,7 @@ Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faro
 | V | Entrar a la cabina o volver a la vista anterior |
 | B | Cambiar el limpiaparabrisas entre automático, rápido y apagado |
 | T / R | Dar media vuelta instantánea / volver a la salida |
-| L / M / H | Alternar faros, sonido del motor o tablero |
+| L / M / H | Alternar faros, sonido del motor y lluvia, o interfaz |
 | F / P | Mantener para repostar / alternar lluvia |
 | Esc | Salir de la partida independiente |
 
@@ -31,7 +31,11 @@ Con mando se asignaron gatillos, palanca izquierda, A para frenar, Y para cambia
 
 Pulsa **V** y después **H** para conducir sin superposiciones. El velocímetro, el tacómetro, el nivel de gasolina y la marcha siguen los valores del Kitsune. El reloj de temperatura simula el calentamiento desde el arranque. La radio es decorativa. La posición del conductor está a la derecha y el tráfico circula por la izquierda.
 
-El modo AUTO responde a la lluvia y a las zonas cubiertas. HI mantiene el barrido y OFF deja que se acumulen gotas. Al apagarlo las escobillas completan el ciclo y vuelven a la base. Pulsa P para cambiar el clima.
+La mano izquierda deja el volante para mover la palanca durante los cambios automáticos y vuelve al aro. El pomo tiene un patrón clásico de cinco marchas. La transmisión arcade sigue utilizando tres relaciones hacia delante y marcha atrás.
+
+El modo AUTO responde a la lluvia y a las zonas cubiertas. HI mantiene el barrido y OFF deja que se acumulen gotas. Al apagarlo las escobillas completan el ciclo y vuelven a la base. Pulsa P para cambiar el clima. El cristal y las gotas emplean refracción de pantalla. AcabadoInterior.py genera los materiales de vidrio, gotas y cuero.
+
+[Escuchar una muestra estéreo de lluvia](Saved/Lluvia.wav). El primer segundo representa la vista exterior, los dos siguientes la cabina, después se simula el paso bajo techo y al final se apaga la lluvia. La muestra usa el sintetizador del juego sin mezclar el motor.
 
 El retrovisor usa una cámara orientada hacia atrás. Se actualiza únicamente en la vista del conductor, hasta 20 veces por segundo y con una resolución de 512 × 144. El modelo de la cabina sustituye a la carrocería opaca solo mientras estás dentro.
 
@@ -50,7 +54,7 @@ El retrovisor usa una cámara orientada hacia atrás. Se actualiza únicamente e
 
 [Galería de conducción y vistas del distrito](Galeria.html). Con el editor cerrado y el módulo compilado, ejecuta desde esta carpeta en PowerShell:
 
-- `./VerificarCabina.ps1` comprueba volante, relojes, retorno de las escobillas y cambio de cámara. Reemplaza las cuatro primeras capturas. Cabina.py reconstruye el material local de la cabina si hace falta.
+- `./VerificarCabina.ps1` comprueba volante, relojes, retorno de las escobillas, cámara y niveles de lluvia. Reemplaza las cinco primeras capturas y el WAV de muestra. Cabina.py reconstruye los materiales de cabina y retrovisor si hace falta.
 - `./VerificarHikari.ps1` comprueba la carga de tráfico, lluvia y pintura. Conduce en Matsukage, coloca el auto en la aproximación a Hikari y prueba la entrada, el frenado y la carga. Reemplaza las cuatro capturas siguientes.
 - `./VerificarTokyo.ps1` recorre el anillo sin tráfico y tres giros interiores. Reemplaza las ocho capturas siguientes.
 - `./VerificarConduccion.ps1` prueba el tramo original. Con `-SoloRegistro` se revisan los registros existentes.
