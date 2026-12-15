@@ -4,6 +4,14 @@ Abre **[CONDUCIR.cmd](CONDUCIR.cmd)** para salir a Matsukage. La red mide unos 1
 
 Desde la salida, sigue recto por el túnel y toma la curva a la derecha. En el primer paso de peatones después de la curva, sigue recto para rodear el distrito o gira a la derecha para entrar en la avenida central. Desde ahí puedes girar a la izquierda para cruzar hasta el lado este. El minimapa mantiene el norte arriba. La flecha naranja indica tu orientación.
 
+## Taller Aoba
+
+En la avenida que conecta Aoba con Kiba, busca la **K azul** del minimapa. La entrada queda en el lado norte, a mitad de camino entre los dos cruces. También puedes detenerte y pulsar **K** para ir directamente al taller. El atajo deja la caja en neutro. Sal en reversa o pulsa **T** para volver a la avenida.
+
+- **U** con el Kitsune detenido cambia el acabado entre índigo, perla, ciruela, jade y titanio. Es gratuito. Se guarda cada selección con el progreso del conductor. Las partidas antiguas empiezan con índigo.
+- **O** alterna los encuadres trasero, delantero y de seguimiento. En los dos primeros, con el auto detenido dentro del taller, mantén el botón derecho y arrastra para girar la cámara. La rueda acerca o aleja la vista. También puedes girar con el stick derecho.
+- **H** oculta los indicadores y **L** conmuta los faros. Los cajones y herramientas son decorativos.
+
 ## Trabajos nocturnos
 
 Usa **J** o **RB** con el auto detenido. Las dos actividades se hacen desde el asiento del conductor.
