@@ -228,7 +228,21 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
             (TestTime<38?TEXT("Ciruela.png"):TestTime<40?TEXT("Jade.png"):TEXT("Titanio.png"))),true,false);
     if(At(43.2f))
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots/Cristales.png")),true,false);
-    if(At(43.6f))
+    // Exercise the shared rig while stationary in the isolated garage test.
+    if(TestTime>=43.35f)
+    {
+        Manual=true;
+        Clutch=1;
+        Steering=.42f;
+        Gear=TestTime<44.45f?1:2;
+    }
+    if(At(44.3f) || At(44.78f))
+    {
+        UE_LOG(LogTemp,Display,TEXT("EXTERIOR_DRIVER gear=%d turn=%.1f reach=%.2f calipers=%d"),Gear,WheelTurn,CurrentReach,Calipers.Num());
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
+            (Gear==1?TEXT("Shots/GiroPiloto.png"):TEXT("Shots/CambioPiloto.png"))),true,false);
+    }
+    if(At(45.4f))
     {
         UE_LOG(LogTemp,Display,TEXT("AOBA_FINAL paint=%d"),Job.FinishIndex);
         UE_LOG(LogTemp,Display,TEXT("JOBS_LOOP deliveries=%d yen=%d xp=%d"),Job.Deliveries,Job.Yen,Job.XP);

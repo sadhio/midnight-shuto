@@ -61,6 +61,9 @@ private:
     void ManualDrive(float Dt,float Gas,bool Brake);
     void TestManual(float Dt,float& Gas,bool& Brake);
     UPROPERTY() TObjectPtr<USceneComponent> Cabin;
+    UPROPERTY() TObjectPtr<USceneComponent> DriverRig;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> UpperArms;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Calipers;
     UPROPERTY() TObjectPtr<USceneComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<USceneComponent> Shifter;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Gloves;

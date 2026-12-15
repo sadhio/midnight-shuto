@@ -119,7 +119,12 @@ void AKitsune::BeginPlay()
     UE_LOG(LogTemp,Display,TEXT("KITSUNE_ATTACHED %d LIGHTS %d"),Attached,Tail.Num());
     Park();
     bServiceTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoService"));
-    if(bTokyo) DressCity();
+    if(bTokyo)
+    {
+        DressCity();
+        MakeCabin();
+        SetView(View);
+    }
     bCabinTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoCabin"));
     if(bCabinTest) SetView(4);
     ManualTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoManual"));
@@ -272,6 +277,8 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
     WheelAngle=FMath::Fmod(WheelAngle-FMath::RadiansToDegrees(Speed*Dt/32.f),360.f);
     for(int i=0;i<4;++i)
         Wheels[i]->SetRelativeRotation(FRotator(WheelAngle,i<2?Steering*Limit:0,0));
+    for(int i=0;i<Calipers.Num();++i)
+        Calipers[i]->SetRelativeRotation(FRotator(0,i<2?Steering*Limit:0,0));
     Body->SetRelativeRotation(FMath::RInterpTo(Body->GetRelativeRotation(),
         FRotator(bBraking?-1.3:Throttle*.55,0,Steering*FMath::Abs(Speed)*.0012),Dt,6.f));
     for(auto& Light:Tail) Light->SetIntensity(bBraking?2.2f:.27f);
@@ -582,6 +589,7 @@ void AKitsune::Tick(float Dt)
         else if(!Job.Pumping) Service(FMath::Min(Dt,.1f),Request);
         else Prompt=TEXT("HIKARI   /   Turno de Aki");
     }
+    if(DriverRig && (bTokyo || InCabin())) DriverTick(FMath::Min(Dt,.1f));
     if(InCabin()) CockpitTick(FMath::Min(Dt,.1f));
     MixEngine(bBraking?0.f:FMath::Abs(Gas));
     PC->SetControlRotation(GetActorRotation());

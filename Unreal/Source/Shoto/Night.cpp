@@ -136,6 +136,7 @@ void AKitsune::DressCity()
     auto* Bronze=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Bronce.M_Bronce"));
     Panel(Body,TEXT("Driver"),Upholstery({.028f,.042f,.074f},.4f),{0,0,-54});
     Panel(Body,TEXT("Helmet"),Finish({.74f,.71f,.62f}),{0,0,-54});
+    auto* BrakePaint=Finish({.55f,.032f,.009f});
     // Retain the original hubs as animation pivots but replace their flat inserts.
     for(int I=0;I<4;I++)
     {
@@ -148,6 +149,22 @@ void AKitsune::DressCity()
         };
         Panel(Hub,TEXT("Lip"),Alloy,{},Side<0);
         Panel(Hub,TEXT("Spokes"),Bronze,{},Side<0);
+        // The fixed bridge follows knuckle yaw, never the rotating rotor.
+        auto* Carrier=NewObject<USceneComponent>(this);
+        Carrier->SetupAttachment(Hub->GetAttachParent());
+        Carrier->SetRelativeLocation(Hub->GetRelativeLocation());
+        Carrier->RegisterComponent();
+        Calipers.Add(Carrier);
+        const double Lead=I<2?-1.:1.;
+        const double Span=I<2?1.:.81;
+        Part(Carrier,BrakePaint,{Lead*13.2,Side*.6,0},{6.1,1.18,11*Span});
+        Part(Carrier,Graphite,{Lead*14.1,Side*1.24,0},{1.45,.18,7.6*Span});
+        for(double K:{-1.,1.})
+        {
+            auto* Piston=Part(Carrier,BrakePaint,{Lead*12.8,Side*.76,K*4.7*Span},{6.3,1.37,5.6*Span});
+            Piston->SetStaticMesh(Oval);
+            Part(Carrier,Alloy,{Lead*13.2,Side*1.42,K*4.7*Span},{1.15,1.15,.23},{0,0,90},true);
+        }
         Rim(Graphite,-3,42,5);
         Rim(Black,-.65,38,.5);
         Rim(Alloy,-.22,30,.45);

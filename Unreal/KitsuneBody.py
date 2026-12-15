@@ -196,33 +196,21 @@ for side in (-1,1):
 cushion(PAD,(47,0,72),(28,73,10))
 cushion(PAD,(26,36,81),(17,25,9))
 box(PAD,(8,0,51),(72,21,21))
-line(TRIM,[(7,0,58),(6,0,73)],1.7)
-cushion(SEAT,(6,0,75),(3.1,3.1,4))
+# Shift boot meets the shared cabin lever at road height 74.
+cushion(PAD,(7,2,66),(8,7,7))
+cushion(TRIM,(7,2,72),(4,4,2))
 # Interior rear-view mirror and sun shields.
 line(TRIM,[(21,0,124),(20,0,115)],1.25)
 cushion(TRIM,(20,0,115),(2.5,13,4))
 for s in (-1,1):box(PAD,(10,s*34,125),(15,37,2))
-# Three-spoke steering wheel, driver on +Y.
-def rim(a,r=17.6):
-    return (-1+sin(a)*r*.32,36+cos(a)*r,90+sin(a)*r*.947)
-line(PAD,[rim(t*2*pi) for t in steps(64)],1.66)
-line(ACCENT,[rim(pi*.5-.05),rim(pi*.5+.05)],1.78)
-for a in (.12,pi-.12,pi*1.5):
-    line(TRIM,[rim(a,3),rim(a,17)],1.54)
+# The animated column, wheel and hands are shared with the cockpit.
 line(PAD,[(-1,36,90),(23,36,80)],5.2)
-cushion(PAD,(-2,36,90),(4,7,6))
 # Seated driver with pearl helmet, wraparound visor and harness.
 SUIT="Driver"
 cushion(SUIT,(-24,36,77),(10,17,22),4)
 for sign in (-1,1):
     y=36+sign*16
     cushion(SUIT,(-24,y,90),(7,6,7))
-    elbow=(-18,y+sign*4,77)
-    hand=rim(.32 if sign==1 else pi-.32)
-    line(SUIT,[(-26,y,91),elbow,(-13,y+sign*4,82),hand],4.4)
-    cushion(SUIT,elbow,(4.6,4.6,5))
-    cushion(TRIM,hand,(4,3.6,5.2))
-    line(ACCENT,[(hand[0]-3,hand[1],hand[2]-3),hand],1.4)
     line(SEAT,[(-28,y-sign*6,98),(-18,y-sign*7,91),(-13,36+sign*4,69)],2)
     cushion(SUIT,(-7,36+sign*9,57),(23,8,7))
 cushion(TRIM,(-26,36,98),(8,8,6))

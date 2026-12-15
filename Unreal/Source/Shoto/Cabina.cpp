@@ -26,6 +26,14 @@ void AKitsune::SetView(int Index)
     View=Index;
     if(InCabin() && !Cabin) MakeCabin();
     if(Cabin) Cabin->SetVisibility(InCabin(),true);
+    if(DriverRig)
+    {
+        DriverRig->AttachToComponent(InCabin()?GetRootComponent():Body.Get(),FAttachmentTransformRules::KeepRelativeTransform);
+        DriverRig->SetRelativeLocation(InCabin()?Eye:Eye-FVector(0,0,54));
+        DriverRig->SetVisibility(InCabin() || bTokyo,true);
+        for(auto& Upper:UpperArms) Upper->SetVisibility(!InCabin() && bTokyo,true);
+    }
+    for(auto& Clamp:Calipers) Clamp->SetVisibility(!InCabin(),true);
     MirrorTime=1;
     // Only the imported shell, rims and exterior trim are hidden. Keep headlamps active.
     for(TActorIterator<AActor> It(GetWorld());It;++It)
@@ -234,7 +242,8 @@ void AKitsune::MakeCabin()
     for(int J=-23;J<24;++J)
         Line(Cluster,Piping,{-3.86,J*.82,8.45},{-3.86,J*.82+.44,8.45},.075);
     // Steering column, stitched rim and drilled three-spoke hub.
-    auto* Column=Pivot(Cabin,{35,0,-24.7},{-19,0,0});
+    DriverRig=Pivot(GetRootComponent(),Eye);
+    auto* Column=Pivot(DriverRig,{35,0,-24.7},{-19,0,0});
     SteeringWheel=Pivot(Column,{0,0,0});
     Piece(Column,Pad,{13,0,0},{10,10,25},{90,0,0},Cylinder);
     for(int I=0;I<64;++I)
@@ -264,7 +273,7 @@ void AKitsune::MakeCabin()
     Piece(Cabin,Alloy,{43,-34,-43},{16,14,.7});
     for(int I=0;I<6;I++)
         Piece(Cabin,I%2?Trim:Pad,{43,-34,-42.6+I*.84},{14.-I*1.55,12.-I*1.32,1.55},{0,0,0},Cylinder);
-    Shifter=Pivot(Cabin,{43,-34,-41});
+    Shifter=Pivot(DriverRig,{43,-34,-41});
     Piece(Shifter,Alloy,{0,0,7},{1.58,1.58,12},{0,0,0},Cylinder);
     Piece(Shifter,Ink,{0,0,12},{3.45,3.45,4},{0,0,0},Cylinder);
     Piece(Shifter,Hide,{0,0,14.6},{5.6,5.6,6.2},{0,0,0},Sphere);
@@ -281,10 +290,14 @@ void AKitsune::MakeCabin()
     auto* Suede=Finish({.055f,.051f,.046f},{.026f,.022f,.019f},.78f,103);
     for(int S:{-1,1})
     {
-        auto* Palm=Pivot(Cabin,{0,0,0});
+        auto* Palm=Pivot(DriverRig,{0,0,0});
         Gloves.Add(Palm);
-        auto* Sleeve=Pivot(Cabin,{0,0,0});
+        auto* Sleeve=Pivot(DriverRig,{0,0,0});
         Sleeves.Add(Sleeve);
+        auto* Upper=Pivot(DriverRig,{0,0,0});
+        UpperArms.Add(Upper);
+        Piece(Upper,Denim,{0,0,.5},{11.5,11.5,1.57},{},Sphere);
+        Piece(Upper,Denim,{0,0,1},{9,9,.45},{},Sphere);
         Piece(Sleeve,Denim,{0,0,.46},{10.2,10.2,1.17},{0,0,0},Sphere);
         Piece(Sleeve,Denim,{0,0,.78},{8.4,8.4,.45},{0,0,0},Cylinder);
         Piece(Sleeve,Pad,{0,0,.94},{8.6,8.6,.13},{0,0,0},Cylinder);
@@ -398,16 +411,8 @@ void AKitsune::CockpitTick(float Dt)
         RearCamera->CaptureSceneDeferred();
         MirrorTime=0;
     }
-    WheelTurn=FMath::FInterpTo(WheelTurn,Steering*148.f,Dt,13.f);
-    SteeringWheel->SetRelativeRotation(FRotator(0,0,WheelTurn));
     float Values[]={RPM/8000.f,FMath::Abs(Speed)*.036f/180.f,Fuel/50.f,.23f+.26f*FMath::Min(1.f,GetWorld()->GetTimeSeconds()/80.f)};
     for(int I=0;I<4;I++) Hands[I]->SetRelativeRotation(FRotator(0,0,(I<2?128:84)*(2*Values[I]-1)));
-    DriverTick(Dt);
-    if(DisplayedGear!=Gear)
-    {
-        DisplayedGear=Gear;
-        ShiftIndicator->SetText(FText::FromString(Gear<0?TEXT("R"):Gear==0?TEXT("N"):FString::FromInt(Gear)));
-    }
     const float Accel=FMath::Clamp((Speed-LastSpeed)/FMath::Max(.001f,Dt),-1500.f,800.f);
     HeadPitch=FMath::FInterpTo(HeadPitch,Accel*.00065f,Dt,5);
     Arm->SetRelativeRotation(FRotator(-12+HeadPitch,Steering*2.6,Steering*.75));
@@ -442,6 +447,9 @@ void AKitsune::CockpitTick(float Dt)
 
 void AKitsune::DriverTick(float Dt)
 {
+    WheelTurn=FMath::FInterpTo(WheelTurn,Steering*148.f,Dt,13.f);
+    SteeringWheel->SetRelativeRotation(FRotator(0,0,WheelTurn));
+
     if(DisplayedGear!=Gear)
     {
         ReachStart=CurrentReach;
@@ -492,8 +500,17 @@ void AKitsune::DriverTick(float Dt)
             Fingertips[I*4+J]->SetRelativeRotation(FRotator(0,S*(Spread*42+Move*13-2*J),0));
         }
         const FVector Wrist=Hand->GetRelativeTransform().TransformPosition({-8.7,S*2.8,-4.7});
-        const FVector Elbow(-3,S*(23+Move*7+Lift*2),-48+P.Z*.13+Move*4);
+        const FVector Shoulder(12,S*16,-25);
+        const FVector Elbow=InCabin()?FVector(-3,S*(23+Move*7+Lift*2),-48+P.Z*.13+Move*4):
+            FVector(16+Move*6+P.X*.12,S*(21+Lift*2-Move*3),-42+P.Z*.12+Move*3);
+        if(!InCabin()) UpperArms[I]->SetRelativeTransform(FTransform(
+            FRotationMatrix::MakeFromZ(Elbow-Shoulder).ToQuat(),Shoulder,FVector(1,1,(Elbow-Shoulder).Size())));
         Sleeves[I]->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Wrist-Elbow).ToQuat(),
             Elbow,FVector(1,1,(Wrist-Elbow).Size())));
+    }
+    if(DisplayedGear!=Gear)
+    {
+        DisplayedGear=Gear;
+        ShiftIndicator->SetText(FText::FromString(Gear<0?TEXT("R"):Gear==0?TEXT("N"):FString::FromInt(Gear)));
     }
 }
