@@ -112,6 +112,12 @@ void AKitsune::BeginPlay()
         ToggleBox();
         SetView(4);
     }
+    JobsTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoJobs"));
+    if(bTokyo)
+    {
+        Populate();
+        if(!JobsTest && !bServiceTest && !bCabinTest && !ManualTest && !bTour && !bTest) Job.Load(false);
+    }
     Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(24000);
     Wave->NumChannels=2;
@@ -491,6 +497,8 @@ void AKitsune::Tick(float Dt)
         if(TestTime>8.4f) PC->ConsoleCommand(TEXT("quit"));
     }
     if(ManualTest) TestManual(Dt,Gas,Brake);
+    bool Interact=Press(EKeys::J)||Press(EKeys::Gamepad_RightShoulder);
+    if(JobsTest) TestJobs(FMath::Min(Dt,.1f),Interact);
     if(bTokyo) UpdateStreet(FMath::Min(Dt,.1f));
     float Remaining=FMath::Min(Dt,.1f);
     while(Remaining>0)
@@ -499,7 +507,14 @@ void AKitsune::Tick(float Dt)
         Drive(Step,Gas,Turn,Brake);
         Remaining-=Step;
     }
-    if(bTokyo) Service(FMath::Min(Dt,.1f),Request);
+    if(bTokyo)
+    {
+        MoveWalkers(FMath::Min(Dt,.1f));
+        Job.Update(GetActorLocation(),Speed,FMath::Min(Dt,.1f),Interact,
+            JobsTest||bServiceTest||bCabinTest||ManualTest||bTour||bTest);
+        if(!Job.Pumping) Service(FMath::Min(Dt,.1f),Request);
+        else Prompt=TEXT("HIKARI   /   Turno de Aki");
+    }
     if(InCabin()) CockpitTick(FMath::Min(Dt,.1f));
     MixEngine(bBraking?0.f:FMath::Abs(Gas));
     PC->SetControlRotation(GetActorRotation());
@@ -512,6 +527,25 @@ void AShotoHUD::DrawHUD()
     if(!Car||!Car->bHUD||!Canvas) return;
     const float S=Canvas->SizeY/900.f;
     const float BoxX=Canvas->SizeX-334*S;
+    const auto& Work=Car->Job;
+    const FLinearColor Gold(1,.72f,.13f);
+    if(Car->bTokyo)
+    {
+        float Y=(Car->Manual||!Car->ShiftHint.IsEmpty()?110:22)*S;
+        DrawRect(FLinearColor(.004f,.008f,.016f,.85f),BoxX,Y,310*S,78*S);
+        DrawText(FString::Printf(TEXT("NV %d     %d / 100 XP      %d yen"),Work.Level(),Work.XP%100,Work.Yen),
+            Gold,BoxX+12*S,Y+7*S,GEngine->GetMediumFont(),S);
+        DrawText(Work.Objective(Car->GetActorLocation()),FLinearColor::White,BoxX+12*S,Y+34*S,GEngine->GetMediumFont(),.93f*S);
+        const float X=BoxX+12*S,Bar=Y+63*S;
+        DrawRect(FLinearColor(.1f,.14f,.16f),X,Bar,285*S,5*S);
+        if(Work.Pumping)
+        {
+            const float Unit=285*S/(Work.Target()+3);
+            DrawRect(FLinearColor(.04f,.83f,.45f),X+Unit*(Work.Target()-1),Bar-3*S,2*Unit,11*S);
+            DrawRect(Gold,X+Unit*Work.Litres,Bar-5*S,3*S,15*S);
+        }
+        else DrawRect(Gold,X,Bar,2.85f*S*(Work.XP%100),5*S);
+    }
     if(Car->Manual || !Car->ShiftHint.IsEmpty())
     {
         const FLinearColor Orange(1,.54f,.13f);
@@ -543,6 +577,8 @@ void AShotoHUD::DrawHUD()
             DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.54f,.65f,.7f),4*S);
         }
         const auto Pump=Map(Tokyo::Pump);
+        const auto Stop=Map(Work.Destination());
+        DrawRect(Gold,Stop.X-5*S,Stop.Y-5*S,10*S,10*S);
         DrawRect(FLinearColor(.02f,.85f,.55f),Pump.X-7*S,Pump.Y-8*S,14*S,15*S);
         DrawText(TEXT("F"),FLinearColor::Black,Pump.X-4*S,Pump.Y-10*S,GEngine->GetMediumFont(),S);
         const auto P=Map(Car->GetActorLocation());

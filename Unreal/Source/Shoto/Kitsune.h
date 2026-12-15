@@ -4,6 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "RainSynth.h"
+#include "StreetLife.h"
 #include "Kitsune.generated.h"
 
 struct FStreetCar
@@ -40,7 +41,14 @@ public:
     bool bRain=true;
     bool InCabin() const {return View==4;}
     int WiperMode=1;
+    FShiftWork Job;
 private:
+    TArray<FWalker> Walkers;
+    bool JobsTest=false;
+    float WalkClock=0;
+    void Populate();
+    void MoveWalkers(float Dt);
+    void TestJobs(float Dt,bool& Interact);
     bool Pedal=false, ManualTest=false;
     float HintTime=0, StallTime=0;
     void Hint(const TCHAR* Message);
