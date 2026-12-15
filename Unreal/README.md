@@ -110,9 +110,15 @@ Preview.png es una referencia renderizada en Godot. Para regenerar los archivos 
 
 Procedencia de edificios, auto y superficies en [créditos](../assets/ATTRIBUTIONS.md). El nivel tiene colisión básica de calzada y no incluye todavía colisiones individuales de edificios.
 
-## Comparar la calle de Kiba
+## Carrocería del Kitsune II
 
-Abre [Galería](Galeria.html) y elige Kiba para comparar la calle o Turno para comparar los acabados del Kitsune. Mueve el control bajo la foto. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
+Matsukage_Tokyo utiliza la carrocería nueva al jugar. La galería conserva tomas históricas y los mapas anteriores conservan la malla original. Cambié la silueta por la de un cupé más anguloso, manteniendo ejes, radio de rueda y controles. El cristal exterior está tintado y es opaco. Los limpiaparabrisas exteriores están en reposo. Los de la cámara interior conservan su animación.
+
+Para regenerar el modelo, ejecuta KitsuneBody.py con el intérprete de Python de Unreal. Escribe Saved/KitsuneII.glb y al ejecutarse dentro del editor también importa las cinco piezas en Content/Shoto/K2. CheckKitsune.py comprueba índices, normales, superficie de los triángulos y radio de rueda del GLB. K2Finishes.py genera los materiales con -AllowCommandletRendering. Los activos ya están incluidos y puedes jugar sin regenerarlos.
+
+## Comparar versiones
+
+Abre [Galería](Galeria.html) y elige Ciruela para comparar la geometría en el taller, Kiba para comparar la calle o Turno para comparar el Kitsune en Hikari. Mueve el control bajo la foto. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
 
 Los materiales de Superficies.py están incluidos en Content/Shoto/Acabados. El asfalto usa coordenadas del mundo en centímetros para mantener la escala en curvas e intersecciones. Las zonas de agua alteran el brillo y el relieve, y se conservan al apagar las partículas de lluvia. Las vitrinas simulan estanterías con paralaje según la cámara. No contienen interiores transitables.
 
