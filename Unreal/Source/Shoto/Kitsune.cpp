@@ -1,7 +1,9 @@
 #include "Kitsune.h"
 #include "Tokyo.h"
 #include "Camera/CameraComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -13,6 +15,7 @@
 #include "UnrealClient.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "Misc/FileHelper.h"
 
 AShotoGameMode::AShotoGameMode()
 {
@@ -70,6 +73,9 @@ void AKitsune::Park()
 {
     SetActorLocationAndRotation(FVector(-231,1300,0),FRotator(0,-90,0));
     Speed=Steering=WheelAngle=0;
+    Gear=0;
+    Clutch=StallTime=0;
+    Stalled=false;
 }
 
 void AKitsune::BeginPlay()
@@ -87,6 +93,21 @@ void AKitsune::BeginPlay()
     {
         AActor* Part=*It;
         if(!Part->ActorHasTag(TEXT("KitsunePart"))) continue;
+        if(bTokyo)
+        {
+            if(auto* OldLight=Part->FindComponentByClass<UPointLightComponent>())
+            {
+                // Keep the original brake spill on the road, not its disc on the trunk.
+                OldLight->SetSpecularScale(0);
+            }
+            else
+            {
+                Part->Tags.Remove(TEXT("KitsunePart"));
+                Part->SetActorHiddenInGame(true);
+                Part->SetActorEnableCollision(false);
+                continue;
+            }
+        }
         USceneComponent* Parent=Body;
         for(int i=0;i<4;++i)
             if(Part->ActorHasTag(*FString::Printf(TEXT("Rim%d"),i))) Parent=Wheels[i];
@@ -98,46 +119,105 @@ void AKitsune::BeginPlay()
     UE_LOG(LogTemp,Display,TEXT("KITSUNE_ATTACHED %d LIGHTS %d"),Attached,Tail.Num());
     Park();
     bServiceTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoService"));
-    if(bTokyo) DressCity();
+    if(bTokyo)
+    {
+        DressCity();
+        MakeCabin();
+        SetView(View);
+    }
     bCabinTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoCabin"));
     if(bCabinTest) SetView(4);
+    ManualTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoManual"));
+    if(ManualTest)
+    {
+        SetActorLocationAndRotation({18228,-15200,0},FRotator(0,90,0));
+        ToggleBox();
+        SetView(4);
+    }
+    JobsTest=bTokyo && FParse::Param(FCommandLine::Get(),TEXT("ShotoJobs"));
+    if(bTokyo)
+    {
+        Populate();
+        if(!JobsTest && !bServiceTest && !bCabinTest && !ManualTest && !bTour && !bTest) Job.Load(false);
+        ApplyPaint();
+    }
     Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(24000);
-    Wave->NumChannels=1;
+    Wave->NumChannels=2;
     Wave->Duration=INDEFINITELY_LOOPING_DURATION;
     Motor->SetSound(Wave);
     MixEngine(0);
     Motor->Play();
+    if(bCabinTest) CheckRainSound();
+}
+
+void AKitsune::ApplyPaint()
+{
+    const FLinearColor Colors[]={{.021f,.103f,.372f},{.94f,.87f,.72f},{.35f,.039f,.078f},{.038f,.23f,.16f},{.32f,.35f,.41f}};
+    if(Lacquer) Lacquer->SetVectorParameterValue(TEXT("Tono"),Colors[Job.FinishIndex]*.53f);
+}
+
+bool AKitsune::UnderCover() const
+{
+    const FVector P=GetActorLocation();
+    return (FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
+        || Tokyo::InWorkshop(P) || (FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
+}
+
+void AKitsune::CheckRainSound()
+{
+    // Exercise the same generator on headless runs, which have no audio device.
+    FRainSynth Preview;
+    TArray<int16> PCM;
+    constexpr int N=24000;
+    PCM.SetNumUninitialized(6*N*2);
+    for(int Sec=0;Sec<6;++Sec)
+    {
+        int16* Data=PCM.GetData()+Sec*N*2;
+        Preview.Render(Data,N,Sec<3?1.f:Sec<5?.13f:0.f,Sec>0,.48f);
+        double Power=0;
+        for(int J=N;J<2*N;J++) Power+=double(Data[J])*Data[J];
+        UE_LOG(LogTemp,Display,TEXT("RAIN_AUDIO sec=%d rms=%.2f"),Sec,FMath::Sqrt(Power/N));
+    }
+    FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*2),
+        *(FPaths::ProjectSavedDir()/TEXT("Lluvia.pcm")));
 }
 
 void AKitsune::MixEngine(float Load)
 {
     // Continuous crank phase prevents clicks through gear changes.
-    const int32 Count=2400-Wave->GetAvailableAudioByteCount()/2;
+    const int32 Count=2400-Wave->GetAvailableAudioByteCount()/4;
     if(Count<=0) return;
-    int16 Buffer[2400];
+    int16 Buffer[4800];
+    const float Rain=bRain && bTokyo && !bMuted?(UnderCover()?.13f:1.f):0.f;
+    WeatherAudio.Render(Buffer,Count,Rain,InCabin(),FMath::Abs(Speed)/2450.f);
     for(int i=0;i<Count;++i)
     {
         AudioRPM+=(RPM-AudioRPM)*.0011f;
-        Volume+=((bMuted?0.f:.045f+.092f*Load)-Volume)*.002f;
+        Volume+=((bMuted||Stalled?0.f:.045f+.092f*Load)-Volume)*.002f;
         Phase+=AudioRPM*(2.f*PI/(60.f*24000.f));
         if(Phase>=2*PI) Phase-=2*PI;
         float Cycle=Phase*2.f+.045f*FMath::Sin(Phase);
         float Sample=FMath::Sin(Cycle)+.45f*FMath::Sin(Cycle*2.f)+.24f*FMath::Sin(Cycle*3.f)
             +(.06f+.11f*Load)*FMath::Sin(Cycle*5.f)+.15f*FMath::Sin(Phase);
-        Buffer[i]=int16(Volume*Sample*32767);
+        for(int J=2*i;J<2*i+2;++J)
+            Buffer[J]=int16(FMath::Clamp(Buffer[J]+Volume*Sample*32767,-32767.f,32767.f));
     }
-    Wave->QueueAudio(reinterpret_cast<const uint8*>(Buffer),Count*2);
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Buffer),Count*4);
 }
 
 void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
 {
-    if(bTokyo && Fuel<=0) Throttle=0;
+    if(bTokyo && Fuel<=0 && (!Manual || Throttle>0)) Throttle=0;
     Steering=FMath::FInterpTo(Steering,Turn,Dt,9.f);
+    const bool WasBraking=bBraking;
     bBraking=Handbrake || Throttle*Speed<0;
+    if(StopRings && WasBraking!=bBraking)
+        StopRings->SetVectorParameterValue(TEXT("Luz"),bBraking?FLinearColor(11,.12f,.018f):FLinearColor(3.2f,.025f,.005f));
     float Target=Throttle>0? 2450*Throttle : 680*Throttle;
     float Rate=bBraking?1340.f:(Throttle==0?198.f:(Throttle>0?685.f:410.f));
-    Speed=FMath::FInterpConstantTo(Speed,Handbrake?0.f:Target,Dt,Rate);
+    if(Manual) ManualDrive(Dt,Throttle,Handbrake);
+    else Speed=FMath::FInterpConstantTo(Speed,Handbrake?0.f:Target,Dt,Rate);
     float Limit=FMath::Lerp(34.f,11.f,FMath::Abs(Speed)/2450.f);
     float YawRate=Speed/224.f*FMath::Tan(FMath::DegreesToRadians(Steering*Limit));
     FRotator Heading=GetActorRotation();
@@ -197,13 +277,18 @@ void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
     WheelAngle=FMath::Fmod(WheelAngle-FMath::RadiansToDegrees(Speed*Dt/32.f),360.f);
     for(int i=0;i<4;++i)
         Wheels[i]->SetRelativeRotation(FRotator(WheelAngle,i<2?Steering*Limit:0,0));
+    for(int i=0;i<Calipers.Num();++i)
+        Calipers[i]->SetRelativeRotation(FRotator(0,i<2?Steering*Limit:0,0));
     Body->SetRelativeRotation(FMath::RInterpTo(Body->GetRelativeRotation(),
         FRotator(bBraking?-1.3:Throttle*.55,0,Steering*FMath::Abs(Speed)*.0012),Dt,6.f));
     for(auto& Light:Tail) Light->SetIntensity(bBraking?2.2f:.27f);
     const float Kmh=FMath::Abs(Speed)*.036f;
-    Gear=Speed< -2?-1:Speed<2?0:1+int(Kmh/31);
-    RPM=FMath::FInterpTo(RPM,Gear==0?900.f:1350.f+FMath::Fmod(Kmh,31.f)*181,Dt,7.f);
-    if(!InCabin()) Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
+    if(!Manual)
+    {
+        Gear=Speed< -2?-1:Speed<2?0:1+int(Kmh/31);
+        RPM=FMath::FInterpTo(RPM,Gear==0?900.f:1350.f+FMath::Fmod(Kmh,31.f)*181,Dt,7.f);
+    }
+    if(!InCabin() && View!=3 && View!=5) Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,81+Kmh*.085f,Dt,3.f));
     Prompt=FMath::Abs(Next.Y)>5000?TEXT("Fin del tramo   |   T  dar vuelta"):TEXT("");
     if(bTokyo)
     {
@@ -250,10 +335,27 @@ void AKitsune::Tick(float Dt)
     if(FMath::Abs(Turn)<.14f) Turn=0;
     if(FMath::Abs(Gas)<.05f) Gas=0;
     bool Brake=Down(EKeys::SpaceBar)||Down(EKeys::Gamepad_FaceButton_Bottom);
+    HintTime-=Dt;
+    if(HintTime<=0) ShiftHint.Reset();
+    if(Press(EKeys::G)||Press(EKeys::Gamepad_DPad_Down)) ToggleBox();
+    if(Manual)
+    {
+        Pedal=Down(EKeys::LeftShift)||Down(EKeys::RightShift)||Down(EKeys::Gamepad_LeftShoulder);
+        const FKey Slots[]={EKeys::N,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
+        for(int I=0;I<7;I++) if(Press(Slots[I])) SelectGear(I==6?-1:I);
+        if(Press(EKeys::E)||Press(EKeys::Gamepad_DPad_Right)) SelectGear(Gear+1);
+        if(Press(EKeys::Q)||Press(EKeys::Gamepad_DPad_Left)) SelectGear(Gear-1);
+    }
     if(Press(EKeys::R))
     {
         Park();
         if(bTokyo && Fuel<=0) SetActorLocationAndRotation(Tokyo::Pump,FRotator::ZeroRotator);
+    }
+    if(bTokyo && Press(EKeys::K) && FMath::Abs(Speed)<1)
+    {
+        Park();
+        SetActorLocationAndRotation(Tokyo::Workshop,FRotator(0,-90,0));
+        SetView(3);
     }
     if(Press(EKeys::P)) bRain=!bRain;
     if(Press(EKeys::V)||Press(EKeys::Gamepad_FaceButton_Right)) SetView(InCabin()?SavedView:4);
@@ -282,14 +384,17 @@ void AKitsune::Tick(float Dt)
         if(!Traffic.ContainsByPredicate([&](const FStreetCar& C){return (C.Model->GetActorLocation()-Dest).Size()<510;}))
             SetActorLocationAndRotation(Dest,Facing);
         Speed=Steering=0;
+        if(Manual) Gear=0;
     }
     if(Press(EKeys::H)) bHUD=!bHUD;
+    if(Press(EKeys::O)) SetView(View==3?5:View==5?0:3);
     if(Press(EKeys::M)) bMuted=!bMuted;
     if(Press(EKeys::Escape) && GetWorld()->WorldType==EWorldType::Game) PC->ConsoleCommand(TEXT("quit"));
-    if(Press(EKeys::L))
+    if(Press(EKeys::L) || (JobsTest && TestTime>=29 && bLights))
     {
         bLights=!bLights;
         for(auto& Beam:Head) Beam->SetVisibility(bLights);
+        if(Projectors) Projectors->SetVectorParameterValue(TEXT("Luz"),bLights?FLinearColor(9,7.9f,5.8f):FLinearColor::Black);
     }
     if(Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top)||
        (bTest && ((View==0 && TestTime>=11.1f)||(View==1 && TestTime>=14.8f))) ||
@@ -422,14 +527,20 @@ void AKitsune::Tick(float Dt)
         if(Prev<5 && TestTime>=5) WiperMode=0;
         if(Prev<6 && TestTime>=6) SetView(0);
         if(Prev<7 && TestTime>=7) SetView(4);
-        for(float Mark:{.85f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
+        if(TestTime>7) Turn=1;
+        if(Prev<8.3f && TestTime>=8.3f)
+            UE_LOG(LogTemp,Display,TEXT("GRIP_LOCK wheel=%.0f left=%.2f right=%.2f"),WheelTurn,GripLift[0],GripLift[1]);
+        for(float Mark:{.85f,1.60f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
         {
             UE_LOG(LogTemp,Display,TEXT("CABIN_SAMPLE %.2f view=%d kmh=%.1f rpm=%.0f wheel=%.1f sweep=%.2f"),Mark,View,Speed*.036f,RPM,WheelTurn,LastSweep);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
-                (Mark<1?TEXT("Volante.png"):Mark<2?TEXT("Cabina.png"):Mark<4?TEXT("Barrido.png"):Mark<6?TEXT("Seco.png"):Mark<7?TEXT("Exterior.png"):TEXT("RegresoCabina.png"))),true,false);
+                (Mark<1?TEXT("Volante.png"):Mark<1.8f?TEXT("Cambio.png"):Mark<2?TEXT("Cabina.png"):Mark<4?TEXT("Barrido.png"):Mark<6?TEXT("Seco.png"):Mark<7?TEXT("Exterior.png"):TEXT("RegresoCabina.png"))),true,false);
         }
         if(TestTime>8.4f) PC->ConsoleCommand(TEXT("quit"));
     }
+    if(ManualTest) TestManual(Dt,Gas,Brake);
+    bool Interact=Press(EKeys::J)||Press(EKeys::Gamepad_RightShoulder);
+    if(JobsTest) TestJobs(FMath::Min(Dt,.1f),Interact);
     if(bTokyo) UpdateStreet(FMath::Min(Dt,.1f));
     float Remaining=FMath::Min(Dt,.1f);
     while(Remaining>0)
@@ -438,7 +549,47 @@ void AKitsune::Tick(float Dt)
         Drive(Step,Gas,Turn,Brake);
         Remaining-=Step;
     }
-    if(bTokyo) Service(FMath::Min(Dt,.1f),Request);
+    if(bTokyo)
+    {
+        MoveWalkers(FMath::Min(Dt,.1f));
+        Job.Update(GetActorLocation(),Speed,FMath::Min(Dt,.1f),Interact,
+            JobsTest||bServiceTest||bCabinTest||ManualTest||bTour||bTest);
+        if(Tokyo::InWorkshop(GetActorLocation()) && Lacquer)
+        {
+            const TCHAR* Names[]={TEXT("Indigo"),TEXT("Perla"),TEXT("Ciruela"),TEXT("Jade"),TEXT("Titanio")};
+            const bool Stopped=FMath::Abs(Speed)<1;
+            if(Stopped && (Press(EKeys::I) || (JobsTest && TestTime>=41.6f && TestTime-Dt<41.6f)))
+            {
+                SetView(5);
+                Arm->TargetArmLength=231;
+                Arm->SetRelativeLocation({0,0,96});
+                Arm->SetRelativeRotation(FRotator(-10,-139,0));
+            }
+            if(Stopped && (View==3||View==5))
+            {
+                float DX=0,DY=0;
+                if(Down(EKeys::RightMouseButton)) PC->GetInputMouseDelta(DX,DY);
+                const float Orbit=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX)*Dt*82;
+                const float Tilt=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY)*Dt*36;
+                const float Demo=JobsTest && TestTime>35.3f && TestTime<41.6f ? Dt*45:0;
+                const FRotator Aim=Arm->GetRelativeRotation();
+                Arm->SetRelativeRotation(FRotator(FMath::Clamp(Aim.Pitch+DY*.18+Tilt,-27.,4.),Aim.Yaw+DX*.25+Orbit+Demo,Aim.Roll));
+                const int Zoom=int(Press(EKeys::MouseScrollDown))-int(Press(EKeys::MouseScrollUp));
+                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,229.f,520.f);
+            }
+            const int Sample=TestTime<31?0:TestTime<35.3f?1:TestTime<37.3f?2:TestTime<39.3f?3:4;
+            if((Press(EKeys::U) || (JobsTest && Job.FinishIndex<Sample)) && Stopped)
+            {
+                Job.FinishIndex=(Job.FinishIndex+1)%UE_ARRAY_COUNT(Names);
+                ApplyPaint();
+                Job.Save(JobsTest||bServiceTest||bCabinTest||ManualTest||bTour||bTest);
+            }
+            Prompt=FString::Printf(TEXT("AOBA   /   U  Pintura   %s   /   O  Camara"),Names[Job.FinishIndex]);
+        }
+        else if(!Job.Pumping) Service(FMath::Min(Dt,.1f),Request);
+        else Prompt=TEXT("HIKARI   /   Turno de Aki");
+    }
+    if(DriverRig && (bTokyo || InCabin())) DriverTick(FMath::Min(Dt,.1f));
     if(InCabin()) CockpitTick(FMath::Min(Dt,.1f));
     MixEngine(bBraking?0.f:FMath::Abs(Gas));
     PC->SetControlRotation(GetActorRotation());
@@ -450,6 +601,38 @@ void AShotoHUD::DrawHUD()
     auto* Car=Cast<AKitsune>(GetOwningPawn());
     if(!Car||!Car->bHUD||!Canvas) return;
     const float S=Canvas->SizeY/900.f;
+    const float BoxX=Canvas->SizeX-334*S;
+    const auto& Work=Car->Job;
+    const FLinearColor Gold(1,.72f,.13f);
+    if(Car->bTokyo)
+    {
+        float Y=(Car->Manual||!Car->ShiftHint.IsEmpty()?110:22)*S;
+        DrawRect(FLinearColor(.004f,.008f,.016f,.85f),BoxX,Y,310*S,78*S);
+        DrawText(FString::Printf(TEXT("NV %d     %d / 100 XP      %d yen"),Work.Level(),Work.XP%100,Work.Yen),
+            Gold,BoxX+12*S,Y+7*S,GEngine->GetMediumFont(),S);
+        DrawText(Work.Objective(Car->GetActorLocation()),FLinearColor::White,BoxX+12*S,Y+34*S,GEngine->GetMediumFont(),.93f*S);
+        const float X=BoxX+12*S,Bar=Y+63*S;
+        DrawRect(FLinearColor(.1f,.14f,.16f),X,Bar,285*S,5*S);
+        if(Work.Pumping)
+        {
+            const float Unit=285*S/(Work.Target()+3);
+            DrawRect(FLinearColor(.04f,.83f,.45f),X+Unit*(Work.Target()-1),Bar-3*S,2*Unit,11*S);
+            DrawRect(Gold,X+Unit*Work.Litres,Bar-5*S,3*S,15*S);
+        }
+        else DrawRect(Gold,X,Bar,2.85f*S*(Work.XP%100),5*S);
+    }
+    if(Car->Manual || !Car->ShiftHint.IsEmpty())
+    {
+        const FLinearColor Orange(1,.54f,.13f);
+        DrawRect(FLinearColor(0,0,0,.81f),BoxX,22*S,310*S,79*S);
+        const FString Status=FString::Printf(TEXT("%s   %s     %04d RPM    EMB %d%%"),
+            Car->Manual?TEXT("MT5"):TEXT("AT"),Car->Gear<0?TEXT("R"):Car->Gear==0?TEXT("N"):*FString::FromInt(Car->Gear),
+            int(Car->RPM),FMath::RoundToInt(Car->Clutch*100));
+        DrawText(Status,Orange,BoxX+12*S,30*S,GEngine->GetMediumFont(),S);
+        DrawRect(Orange,BoxX+12*S,57*S,285*S*Car->Clutch,3*S);
+        const FString Help=Car->Stalled?TEXT("Calado   /   Pisa embrague"):!Car->ShiftHint.IsEmpty()?Car->ShiftHint:TEXT("Shift + 1-5    N neutro    6 reversa");
+        DrawText(Help,FLinearColor::White,BoxX+12*S,66*S,GEngine->GetMediumFont(),S);
+    }
     if(Car->InCabin())
     {
         DrawRect(FLinearColor(0,0,0,.68f),22*S,22*S,309*S,38*S);
@@ -468,7 +651,12 @@ void AShotoHUD::DrawHUD()
             auto A=Map(Road.A),B=Map(Road.B);
             DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.54f,.65f,.7f),4*S);
         }
+        const auto Shop=Map(Tokyo::Workshop);
+        DrawRect(FLinearColor(.15f,.53f,.92f),Shop.X-7*S,Shop.Y-7*S,14*S,15*S);
+        DrawText(TEXT("K"),FLinearColor::White,Shop.X-4*S,Shop.Y-10*S,GEngine->GetMediumFont(),S);
         const auto Pump=Map(Tokyo::Pump);
+        const auto Stop=Map(Work.Destination());
+        DrawRect(Gold,Stop.X-5*S,Stop.Y-5*S,10*S,10*S);
         DrawRect(FLinearColor(.02f,.85f,.55f),Pump.X-7*S,Pump.Y-8*S,14*S,15*S);
         DrawText(TEXT("F"),FLinearColor::Black,Pump.X-4*S,Pump.Y-10*S,GEngine->GetMediumFont(),S);
         const auto P=Map(Car->GetActorLocation());
@@ -511,6 +699,6 @@ void AShotoHUD::DrawHUD()
         Label(FString::Printf(TEXT("%.1f L   /   HIKARI  %.0f m"),Car->Fuel,(Car->GetActorLocation()-Tokyo::Pump).Size()/100),40*S,305*S,1,Paper);
         DrawRect(Car->Fuel<8?Red:FLinearColor(.02f,.85f,.55f),40*S,336*S,205*S*Car->Fuel/50,5*S);
     }
-    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    ESP  Freno    C  Vista    V  Cabina    L  Luces    P  Lluvia    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
+    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    K  Taller    ESP  Freno    G  AT/MT    C  Vista    V  Cabina    L  Luces    P  Lluvia    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
         30*S,Canvas->SizeY-58*S,1.04f,Paper);
 }
