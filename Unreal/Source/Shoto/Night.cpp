@@ -95,7 +95,6 @@ void AKitsune::DressCity()
     // Body origin is 54 cm above the road.
     for(TActorIterator<AActor> It(GetWorld());It;++It)
         if(It->ActorHasTag("KitsunePart") && It->FindComponentByClass<UTextRenderComponent>()) It->SetActorHiddenInGame(true);
-    auto* MirrorShell=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     auto* Ruby=Finish({.155f,.003f,.005f});
     auto* Alloy=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Aluminio.M_Aluminio"));
     auto* Graphite=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Grafito.M_Grafito"));
@@ -198,9 +197,6 @@ void AKitsune::DressCity()
         Part(Body,Chrome,{-29,S*87.2,23.7},{12,1,1});
         Part(Body,Black,{-14,S*71.,50},{4,3,42},{0,0,-S*29.});
         Part(Body,Chrome,{-13,S*82.,32},{125,1.2,1.1});
-        Part(Body,Graphite,{33,S*92.,38},{8,16,4},{0,S*13.,S*15.});
-        Part(Body,Graphite,{31,S*101.,42},{15,24,12})->SetStaticMesh(MirrorShell);
-        Part(Body,Chrome,{25.8,S*101.,42},{4,18,8},{0,-S*14.,0})->SetStaticMesh(MirrorShell);
         Part(Body,Black,{0,S*99.,-31},{157,3,3});
         Part(Body,Graphite,{-184,S*71.,-7},{3,13,4},{0,-S*10.,0});
         Part(Body,Ruby,{-186,S*71.,-7},{2,11,2.4},{0,-S*10.,0});

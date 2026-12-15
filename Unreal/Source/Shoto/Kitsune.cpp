@@ -548,7 +548,21 @@ void AKitsune::Tick(float Dt)
         if(Tokyo::InWorkshop(GetActorLocation()) && Lacquer)
         {
             const TCHAR* Names[]={TEXT("Indigo"),TEXT("Perla"),TEXT("Ciruela"),TEXT("Jade"),TEXT("Titanio")};
-            if((Press(EKeys::U) || (JobsTest && TestTime>31 && Job.FinishIndex==0)) && FMath::Abs(Speed)<1)
+            const bool Stopped=FMath::Abs(Speed)<1;
+            if(Stopped && (View==3||View==5))
+            {
+                float DX=0,DY=0;
+                if(Down(EKeys::RightMouseButton)) PC->GetInputMouseDelta(DX,DY);
+                const float Orbit=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX)*Dt*82;
+                const float Tilt=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY)*Dt*36;
+                const float Demo=JobsTest && TestTime>35.3f ? Dt*45:0;
+                const FRotator Aim=Arm->GetRelativeRotation();
+                Arm->SetRelativeRotation(FRotator(FMath::Clamp(Aim.Pitch+DY*.18+Tilt,-27.,4.),Aim.Yaw+DX*.25+Orbit+Demo,Aim.Roll));
+                const int Zoom=int(Press(EKeys::MouseScrollDown))-int(Press(EKeys::MouseScrollUp));
+                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,354.f,520.f);
+            }
+            const int Sample=TestTime<31?0:TestTime<35.3f?1:TestTime<37.3f?2:TestTime<39.3f?3:4;
+            if((Press(EKeys::U) || (JobsTest && Job.FinishIndex<Sample)) && Stopped)
             {
                 Job.FinishIndex=(Job.FinishIndex+1)%UE_ARRAY_COUNT(Names);
                 ApplyPaint();
@@ -668,6 +682,6 @@ void AShotoHUD::DrawHUD()
         Label(FString::Printf(TEXT("%.1f L   /   HIKARI  %.0f m"),Car->Fuel,(Car->GetActorLocation()-Tokyo::Pump).Size()/100),40*S,305*S,1,Paper);
         DrawRect(Car->Fuel<8?Red:FLinearColor(.02f,.85f,.55f),40*S,336*S,205*S*Car->Fuel/50,5*S);
     }
-    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    ESP  Freno    G  AT/MT    C  Vista    V  Cabina    L  Luces    P  Lluvia    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
+    Label(Car->Prompt.IsEmpty()?TEXT("WASD  Conducir    K  Taller    ESP  Freno    G  AT/MT    C  Vista    V  Cabina    L  Luces    P  Lluvia    M  Audio    T  Girar    R  Reiniciar    H  HUD"):Car->Prompt,
         30*S,Canvas->SizeY-58*S,1.04f,Paper);
 }

@@ -222,6 +222,13 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
         FShiftWork Saved;
         Saved.Load(true);
         UE_LOG(LogTemp,Display,TEXT("AOBA_CHECK paint=%d cash=%d xp=%d covered=%d"),Saved.FinishIndex,Saved.Yen,Saved.XP,UnderCover());
+    }
+    if(At(37.1f)||At(39.1f)||At(41.1f))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
+            (TestTime<38?TEXT("Ciruela.png"):TestTime<40?TEXT("Jade.png"):TEXT("Titanio.png"))),true,false);
+    if(At(41.6f))
+    {
+        UE_LOG(LogTemp,Display,TEXT("AOBA_FINAL paint=%d"),Job.FinishIndex);
         UE_LOG(LogTemp,Display,TEXT("JOBS_LOOP deliveries=%d yen=%d xp=%d"),Job.Deliveries,Job.Yen,Job.XP);
         GetWorld()->GetFirstPlayerController()->ConsoleCommand(TEXT("quit"));
     }

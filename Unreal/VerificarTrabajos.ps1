@@ -11,7 +11,7 @@ if (!$SoloRegistro -and $log.Name -ne 'Shoto.log') { throw 'Fallo la prueba actu
 $data=Get-Content -LiteralPath $log.FullName -Raw
 if ($data -match 'missing usage flag|Fatal error|Assertion failed|Failed to compile Material') { throw "Revisar $log" }
 foreach ($sample in @('TOKYO_MAT 3 M_Ame','TOKYO_MAT 7 M_Mosaic','TOKYO_MAT 9 M_Shutter','TOKYO_MAT 13 M_Showcase',
-    'AOBA_CHECK paint=1 cash=7600 xp=200 covered=1','JOBS_PEOPLE 33','JOBS_LOAD parcel=1','JOBS_CANCEL pumping=0 yen=0','JOBS_LOOP deliveries=3 yen=7600 xp=200','JOBS_MISS yen=1500 served=0',
+    'AOBA_FINAL paint=4','AOBA_CHECK paint=1 cash=7600 xp=200 covered=1','JOBS_PEOPLE 33','JOBS_LOAD parcel=1','JOBS_CANCEL pumping=0 yen=0','JOBS_LOOP deliveries=3 yen=7600 xp=200','JOBS_MISS yen=1500 served=0',
     'JOBS_END yen=3100 xp=100 level=2 served=2 deliveries=1 parcel=0')) {
     if ($data -notmatch $sample) { throw "Muestra inesperada en $sample" }
 }
