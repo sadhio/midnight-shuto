@@ -92,20 +92,22 @@ void AKitsune::BeginPlay()
     for(TActorIterator<AActor> It(GetWorld());It;++It)
     {
         AActor* Part=*It;
-        // Noche.py also placed a white plate backing at the original parked pose.
-        if(bTokyo && Part->GetActorLocation().Equals(FVector(-350,1498,65),.1))
+        if(!Part->ActorHasTag(TEXT("KitsunePart"))) continue;
+        if(bTokyo)
         {
-            if(auto* Mesh=Part->FindComponentByClass<UStaticMeshComponent>())
+            if(auto* OldLight=Part->FindComponentByClass<UPointLightComponent>())
             {
-                // SetView toggles every tagged mesh when switching cameras.
+                // Keep the original brake spill on the road, not its disc on the trunk.
+                OldLight->SetSpecularScale(0);
+            }
+            else
+            {
                 Part->Tags.Remove(TEXT("KitsunePart"));
-                Mesh->SetVisibility(false);
-                Mesh->SetHiddenInGame(true);
+                Part->SetActorHiddenInGame(true);
                 Part->SetActorEnableCollision(false);
                 continue;
             }
         }
-        if(!Part->ActorHasTag(TEXT("KitsunePart"))) continue;
         USceneComponent* Parent=Body;
         for(int i=0;i<4;++i)
             if(Part->ActorHasTag(*FString::Printf(TEXT("Rim%d"),i))) Parent=Wheels[i];
@@ -147,7 +149,7 @@ void AKitsune::BeginPlay()
 void AKitsune::ApplyPaint()
 {
     const FLinearColor Colors[]={{.021f,.103f,.372f},{.94f,.87f,.72f},{.35f,.039f,.078f},{.038f,.23f,.16f},{.32f,.35f,.41f}};
-    if(Lacquer) Lacquer->SetVectorParameterValue(TEXT("Tono"),Colors[Job.FinishIndex]);
+    if(Lacquer) Lacquer->SetVectorParameterValue(TEXT("Tono"),Colors[Job.FinishIndex]*.53f);
 }
 
 bool AKitsune::UnderCover() const

@@ -7,7 +7,7 @@ if (!$SoloRegistro) {
 }
 $data=Get-Content -LiteralPath $log -Raw
 if ($data -match 'missing usage flag|Fatal error|Assertion failed|TOKYO_MAT \d+ None') { throw "Revisar materiales o errores en $log" }
-foreach ($mark in @('KITSUNE_ATTACHED 49 LIGHTS 2','TOKYO_RING','TOKYO_FINISH')) {
+foreach ($mark in @('KITSUNE_ATTACHED 2 LIGHTS 2','K2_PANEL Coach','K2_PANEL Glazing','K2_PANEL Rolling','TOKYO_RING','TOKYO_FINISH')) {
     if (!$data.Contains($mark)) { throw "Falta $mark" }
 }
 foreach ($id in 0..77) {

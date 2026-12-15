@@ -73,7 +73,7 @@ FVector Tokyo::Network::Nearest(FVector P) const
 
 void Tokyo::Network::Build(UWorld* World) const
 {
-    UMaterialInterface* Mats[20]={};
+    UMaterialInterface* Mats[23]={};
     for(TActorIterator<AStaticMeshActor> It(World);It;++It)
         for(FName Tag:It->Tags)
             if(Tag.ToString().StartsWith(TEXT("RoadMat")))
@@ -98,18 +98,23 @@ void Tokyo::Network::Build(UWorld* World) const
     Root->SetMobility(EComponentMobility::Static);
     Root->RegisterComponent();
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    UInstancedStaticMeshComponent* Groups[20]={};
-    TArray<FTransform> Blocks[20];
+    UInstancedStaticMeshComponent* Groups[23]={};
+    TArray<FTransform> Blocks[23];
     BuildWorkshop(Root,Mats,Blocks);
-    for(int I=0;I<20;++I)
+    auto* Cylinder=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    auto* Globe=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    Mats[20]=Mats[0];
+    Mats[21]=Mats[4];
+    Mats[22]=Mats[14];
+    for(int I=0;I<23;++I)
     {
         auto* G=NewObject<UInstancedStaticMeshComponent>(District);
         G->SetupAttachment(Root);
         G->SetMobility(EComponentMobility::Static);
-        G->SetStaticMesh(Cube);
+        G->SetStaticMesh(I==22?Globe:I>=20?Cylinder:Cube);
         G->SetMaterial(0,Mats[I]);
         G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        G->SetCastShadow(I==0 || I==6 || I==7 || I>=15);
+        G->SetCastShadow(I==0 || I==6 || I==7 || (I>=15 && I<=20));
         Groups[I]=G;
         UE_LOG(LogTemp,Display,TEXT("TOKYO_MAT %d %s"),I,*GetNameSafe(Mats[I]));
     }
@@ -224,7 +229,7 @@ void Tokyo::Network::Build(UWorld* World) const
                 }
                 if((Bend?Id:K)%4==(S==1?0:2))
                 {
-                    Box(0,D,555*S,321,12,12,642);
+                    Box(20,D,555*S,321,14,14,642);
                     Box(0,D,466*S,642,17,192,11);
                     Box(8,D,388*S,632,85,40,9);
                     Glow(At(D,365*S,558),Id>=OuterCount?FLinearColor(.48f,.77f,1):FLinearColor(1,.62f,.31f),Bend?182:208,1280);
@@ -326,8 +331,9 @@ void Tokyo::Network::Build(UWorld* World) const
                 {
                     for(int N=-4;N<=4;N++)
                     {
-                        Box(14,D+N*117,686*S,253,32,32,61);
-                        for(int Z:{219,287}) Box(0,D+N*117,686*S,Z,26,26,8);
+                        Box(22,D+N*117,686*S,253,41,41,67);
+                        Box(20,D+N*117,686*S,299,2,2,25);
+                        for(int Z:{219,287}) Box(20,D+N*117,686*S,Z,23,23,8);
                     }
                     Glow(At(D,624*S,204),FLinearColor(1,.045f,.009f),49,645);
                 }
@@ -344,9 +350,9 @@ void Tokyo::Network::Build(UWorld* World) const
                             FVector((FMath::Sqrt(Span*Span+(B-A)*(B-A))+1)/100,.027,.027));
                     }
                 }
-                Box(0,D+Width*.46,596*S,408,13,13,816);
+                Box(20,D+Width*.46,596*S,408,15,15,816);
                 for(int Band=0;Band<4;Band++)
-                    Box(Band%2?0:4,D+Width*.46,596*S,59+Band*17,16,16,16);
+                    Box(Band%2?20:21,D+Width*.46,596*S,59+Band*17,16,16,16);
                 for(int H:{708,775}) Box(0,D+Width*.46,593*S,H,13,116,7);
                 if(K%3==0)
                 {
@@ -466,7 +472,7 @@ void Tokyo::Network::Build(UWorld* World) const
             Glow(Pole-R*316+FVector(0,0,358),FLinearColor(.42f,.78f,1),83,1080);
         }
     }
-    for(int I=0;I<20;++I) if(Groups[I])
+    for(int I=0;I<23;++I) if(Groups[I])
     {
         Groups[I]->AddInstances(Blocks[I],false,false,false);
         Groups[I]->RegisterComponent();
