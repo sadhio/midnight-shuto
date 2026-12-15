@@ -43,11 +43,14 @@ private:
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Blades;
     UPROPERTY() TObjectPtr<class UTextRenderComponent> ShiftIndicator;
     UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Beads;
+    UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> RearCamera;
+    float MirrorTime=0;
     TArray<FVector> Water;
     TArray<FTransform> Spots;
     float Sweep=0, LastSweep=0, WheelTurn=0, LastSpeed=0, HeadPitch=0;
     bool bCabinTest=false;
     int SavedView=0;
+    int DisplayedGear=INDEX_NONE-1;
     void MakeCabin();
     void CockpitTick(float Dt);
     void SetView(int Index);

@@ -5,6 +5,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 namespace
 {
@@ -24,11 +26,12 @@ void AKitsune::SetView(int Index)
     View=Index;
     if(InCabin() && !Cabin) MakeCabin();
     if(Cabin) Cabin->SetVisibility(InCabin(),true);
+    MirrorTime=1;
     // Only the imported shell, rims and exterior trim are hidden. Keep headlamps active.
     for(TActorIterator<AActor> It(GetWorld());It;++It)
         if(It->ActorHasTag("KitsunePart"))
             if(auto* Mesh=It->FindComponentByClass<UStaticMeshComponent>()) Mesh->SetVisibility(!InCabin());
-    for(auto* Part:Body->GetAttachChildren())
+    for(USceneComponent* Part:Body->GetAttachChildren())
         if(auto* Mesh=Cast<UStaticMeshComponent>(Part)) Mesh->SetVisibility(!InCabin());
     Arm->bEnableCameraRotationLag=!InCabin();
     Arm->TargetArmLength=View==0?548:View==1?715:View==3?442:0;
@@ -94,6 +97,7 @@ void AKitsune::MakeCabin()
     auto Line=[&](USceneComponent* Parent,UMaterialInterface* M,FVector A,FVector B,double W){
         Piece(Parent,M,(A+B)*.5,{W,W,(B-A).Size()+W*.18},FRotationMatrix::MakeFromZ(B-A).Rotator(),Cylinder);
     };
+    auto* Unlit=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineMaterials/UnlitText.UnlitText"));
     auto Text=[&](USceneComponent* Parent,FVector P,const FString& Message,float Size,FColor Color){
         auto* T=NewObject<UTextRenderComponent>(this);
         T->SetupAttachment(Parent);
@@ -101,6 +105,7 @@ void AKitsune::MakeCabin()
         T->SetHorizontalAlignment(EHTA_Center);
         T->SetVerticalAlignment(EVRTA_TextCenter);
         T->SetTextRenderColor(Color);
+        if(Unlit) T->SetTextMaterial(Unlit);
         T->SetWorldSize(Size);
         T->SetText(FText::FromString(Message));
         T->RegisterComponent();
@@ -108,10 +113,15 @@ void AKitsune::MakeCabin()
     };
     // Hood, dashboard crash pad, A pillars and door caps.
     Piece(Cabin,Blue,{172,-36,-26},{117,176,7},{-5,0,0});
-    Piece(Cabin,Trim,{93,-36,-36},{44,170,31});
-    Piece(Cabin,Pad,{81,-36,-24},{36,169,8});
-    Line(Cabin,Trim,{64,-120,-24},{64,48,-24},6);
-    Piece(Cabin,Ink,{80,-36,-48},{34,169,38});
+    Piece(Cabin,Trim,{100,-36,-36},{32,170,31});
+    Piece(Cabin,Pad,{91,-36,-24},{24,169,8});
+    for(double Side:{-71.,35.})
+    {
+        const double Width=Side<0?99:27;
+        Piece(Cabin,Pad,{74,Side,-24},{22,Width,8});
+        Line(Cabin,Trim,{64,Side-Width*.5,-24},{64,Side+Width*.5,-24},6);
+    }
+    Piece(Cabin,Ink,{80,-36,-55},{34,169,38});
     Piece(Cabin,Pad,{21,-36,26},{96,168,6});
     for(double Y:{-114.,42.})
     {
@@ -145,16 +155,16 @@ void AKitsune::MakeCabin()
         Piece(Radio,Amber,{-5.8,Y,-.12},{.1,.18,.55});
     }
     // Four mechanical instruments under a recessed binnacle.
-    auto* Cluster=Pivot(Cabin,{74,0,-26},{-17,0,0});
+    auto* Cluster=Pivot(Cabin,{64,0,-24},{-18,0,0});
     Piece(Cluster,Ink,{1,0,0},{4,43,18});
-    Piece(Cluster,Pad,{2,0,9},{18,42,2});
-    Line(Cluster,Trim,{-7,-20,9},{-7,20,9},2.1);
+    Piece(Cluster,Pad,{4,0,9},{14,42,2});
+    Line(Cluster,Trim,{-3,-20,9},{-3,20,9},2.1);
     for(double Y:{-21.,21.}) Piece(Cluster,Pad,{0,Y,0},{13,2,18});
     for(int I=0;I<4;I++)
     {
         const double Y=I==0?-7.:I==1?7.:I==2?17.25:-17.25;
         const double R=I<2?6.48:3.16;
-        auto* Dial=Pivot(Cluster,{-1.2,Y,0});
+        auto* Dial=Pivot(Cluster,{-1.2,Y,I<2?-1.0:-2.5});
         Piece(Dial,Alloy,{0,0,0},{2*R,2*R,.42},{90,0,0},Cylinder);
         Piece(Dial,Ink,{-.26,0,0},{2*R-.36,2*R-.36,.33},{90,0,0},Cylinder);
         int Div=I==0?40:I==1?45:8;
@@ -177,11 +187,11 @@ void AKitsune::MakeCabin()
         Piece(Needle,Red,{0,0,R*.36},{.15,.18,R*.99});
         Piece(Needle,Trim,{-.19,0,0},{1.35,1.35,.31},{90,0,0},Cylinder);
     }
-    ShiftIndicator=Text(Cluster,{-2,0,-5.5},TEXT("N"),2.6f,FColor(86,255,177));
+    ShiftIndicator=Text(Cluster,{-2,0,4.2},TEXT("N"),2.5f,FColor(86,255,177));
     // Steering column, stitched rim and drilled three-spoke hub.
-    auto* Column=Pivot(Cabin,{51,0,-32},{-19,0,0});
+    auto* Column=Pivot(Cabin,{35,0,-24.7},{-19,0,0});
     SteeringWheel=Pivot(Column,{0,0,0});
-    Piece(Column,Pad,{9,0,0},{11,11,17},{90,0,0},Cylinder);
+    Piece(Column,Pad,{13,0,0},{10,10,25},{90,0,0},Cylinder);
     for(int I=0;I<64;++I)
     {
         const double A=I*360./64;
@@ -203,6 +213,48 @@ void AKitsune::MakeCabin()
     {
         Line(Column,Pad,{9,0,1},{8,Y,3},1.42);
         Line(Column,Trim,{8,Y*.73,3},{8,Y,3},2.29);
+    }
+    Piece(Cabin,Ink,{60,31,-26},{4,15,11});
+    for(int I=0;I<6;I++) Piece(Cabin,Trim,{57.95,31,-29.6+I*1.42},{.8,13,.64});
+    Piece(Cabin,Alloy,{57.4,31,-26},{.4,3,.41});
+    for(int I=0;I<3;I++)
+    {
+        const double Y=25.5+5*I;
+        Piece(Cabin,Pad,{59,Y,-35},{4,4.35,5.6});
+        Piece(Cabin,Ice,{56.9,Y,-34},{.14,1.6,.26});
+    }
+    // A low-resolution rear camera is refreshed only when the driver can see it.
+    auto* MirrorBase=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Espejo.M_Espejo"));
+    if(MirrorBase)
+    {
+        auto* RT=NewObject<UTextureRenderTarget2D>(this);
+        RT->InitCustomFormat(512,144,PF_FloatRGBA,true);
+        RT->UpdateResourceImmediate(true);
+        RearCamera=NewObject<USceneCaptureComponent2D>(this);
+        RearCamera->SetupAttachment(GetRootComponent());
+        RearCamera->SetRelativeLocationAndRotation({-168,0,122},FRotator(-8,180,0));
+        RearCamera->TextureTarget=RT;
+        RearCamera->FOVAngle=61;
+        RearCamera->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
+        RearCamera->bCaptureEveryFrame=false;
+        RearCamera->bCaptureOnMovement=false;
+        RearCamera->bAlwaysPersistRenderingState=true;
+        RearCamera->MaxViewDistanceOverride=12000;
+        RearCamera->HiddenActors.Add(this);
+        RearCamera->RegisterComponent();
+        auto* M=UMaterialInstanceDynamic::Create(MirrorBase,this);
+        M->SetTextureParameterValue(TEXT("Trasera"),RT);
+        Piece(Cabin,Ink,{57,-29,9},{2,22,6.5});
+        Piece(Cabin,Pad,{58,-29,17},{2,2,12});
+        auto* GlassPanel=NewObject<UStaticMeshComponent>(this);
+        GlassPanel->SetupAttachment(Cabin);
+        GlassPanel->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+        GlassPanel->SetMaterial(0,M);
+        GlassPanel->SetCastShadow(false);
+        GlassPanel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        GlassPanel->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromXY(FVector(0,-1,0),FVector(0,0,1)).ToQuat(),
+            FVector(55.96,-29,9),FVector(.206,.055,1)));
+        GlassPanel->RegisterComponent();
     }
     for(double Y:{-37.,33.})
     {
@@ -226,14 +278,24 @@ void AKitsune::MakeCabin()
 
 void AKitsune::CockpitTick(float Dt)
 {
+    MirrorTime+=Dt;
+    if(RearCamera && MirrorTime>=1.f/20)
+    {
+        RearCamera->CaptureSceneDeferred();
+        MirrorTime=0;
+    }
     WheelTurn=FMath::FInterpTo(WheelTurn,Steering*148.f,Dt,13.f);
     SteeringWheel->SetRelativeRotation(FRotator(0,0,WheelTurn));
     float Values[]={RPM/8000.f,FMath::Abs(Speed)*.036f/180.f,Fuel/50.f,.23f+.26f*FMath::Min(1.f,GetWorld()->GetTimeSeconds()/80.f)};
     for(int I=0;I<4;I++) Hands[I]->SetRelativeRotation(FRotator(0,0,(I<2?128:84)*(2*Values[I]-1)));
-    ShiftIndicator->SetText(FText::FromString(Gear<0?TEXT("R"):Gear==0?TEXT("N"):FString::FromInt(Gear)));
+    if(DisplayedGear!=Gear)
+    {
+        DisplayedGear=Gear;
+        ShiftIndicator->SetText(FText::FromString(Gear<0?TEXT("R"):Gear==0?TEXT("N"):FString::FromInt(Gear)));
+    }
     const float Accel=FMath::Clamp((Speed-LastSpeed)/FMath::Max(.001f,Dt),-1500.f,800.f);
     HeadPitch=FMath::FInterpTo(HeadPitch,Accel*.00065f,Dt,5);
-    Arm->SetRelativeRotation(FRotator(-11+HeadPitch,Steering*2.6,Steering*.75));
+    Arm->SetRelativeRotation(FRotator(-12+HeadPitch,Steering*2.6,Steering*.75));
     LastSpeed=Speed;
     const FVector P=GetActorLocation();
     bool Wet=bRain && bTokyo && !(FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
@@ -246,7 +308,7 @@ void AKitsune::CockpitTick(float Dt)
     }
     const float Angle=.023f+1.45f*(.5f-.5f*FMath::Cos(Sweep*2*PI));
     const FVector Axis=Glass(-FMath::Cos(Angle),FMath::Sin(Angle))-Glass(0,0);
-    for(auto* Blade:Blades) Blade->SetRelativeRotation(FRotationMatrix::MakeFromZ(Axis).Rotator());
+    for(USceneComponent* Blade:Blades) Blade->SetRelativeRotation(FRotationMatrix::MakeFromZ(Axis).Rotator());
     for(int I=0;I<Water.Num();I++)
     {
         auto& Drop=Water[I];

@@ -17,13 +17,25 @@ Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faro
 | W / S | Acelerar / frenar y luego retroceder |
 | A / D | Girar. También sirven las flechas |
 | Espacio | Freno de mano |
-| C | Cambiar entre seguimiento, vista alta, capó y tres cuartos |
+| C | Cambiar entre seguimiento, vista alta, capó, tres cuartos y conductor |
+| V | Entrar a la cabina o volver a la vista anterior |
+| B | Cambiar el limpiaparabrisas entre automático, rápido y apagado |
 | T / R | Dar media vuelta instantánea / volver a la salida |
 | L / M / H | Alternar faros, sonido del motor o tablero |
 | F / P | Mantener para repostar / alternar lluvia |
 | Esc | Salir de la partida independiente |
 
-Con mando se asignaron gatillos, palanca izquierda, A para frenar e Y para cambiar de cámara.
+Con mando se asignaron gatillos, palanca izquierda, A para frenar, Y para cambiar de cámara, B para entrar o salir de la cabina y cruceta arriba para controlar el limpiaparabrisas.
+
+## Puesto de conducción
+
+Pulsa **V** y después **H** para conducir sin superposiciones. El velocímetro, el tacómetro, el nivel de gasolina y la marcha siguen los valores del Kitsune. El reloj de temperatura simula el calentamiento desde el arranque. La radio es decorativa. La posición del conductor está a la derecha y el tráfico circula por la izquierda.
+
+El modo AUTO responde a la lluvia y a las zonas cubiertas. HI mantiene el barrido y OFF deja que se acumulen gotas. Al apagarlo las escobillas completan el ciclo y vuelven a la base. Pulsa P para cambiar el clima.
+
+El retrovisor usa una cámara orientada hacia atrás. Se actualiza únicamente en la vista del conductor, hasta 20 veces por segundo y con una resolución de 512 × 144. El modelo de la cabina sustituye a la carrocería opaca solo mientras estás dentro.
+
+![Interior del Kitsune en Matsukage](Saved/Shots/Cabina.png)
 
 ![Kitsune en Hikari](Saved/Shots/Hikari.png)
 
@@ -38,7 +50,8 @@ Con mando se asignaron gatillos, palanca izquierda, A para frenar e Y para cambi
 
 [Galería de conducción y vistas del distrito](Galeria.html). Con el editor cerrado y el módulo compilado, ejecuta desde esta carpeta en PowerShell:
 
-- `./VerificarHikari.ps1` comprueba la carga de tráfico, lluvia y pintura. Conduce en Matsukage, coloca el auto en la aproximación a Hikari y prueba la entrada, el frenado y la carga. Reemplaza las cuatro primeras capturas.
+- `./VerificarCabina.ps1` comprueba volante, relojes, retorno de las escobillas y cambio de cámara. Reemplaza las cuatro primeras capturas. Cabina.py reconstruye el material local de la cabina si hace falta.
+- `./VerificarHikari.ps1` comprueba la carga de tráfico, lluvia y pintura. Conduce en Matsukage, coloca el auto en la aproximación a Hikari y prueba la entrada, el frenado y la carga. Reemplaza las cuatro capturas siguientes.
 - `./VerificarTokyo.ps1` recorre el anillo sin tráfico y tres giros interiores. Reemplaza las ocho capturas siguientes.
 - `./VerificarConduccion.ps1` prueba el tramo original. Con `-SoloRegistro` se revisan los registros existentes.
 
