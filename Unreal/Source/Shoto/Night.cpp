@@ -94,7 +94,7 @@ void AKitsune::DressCity()
     };
     // Body origin is 54 cm above the road.
     auto* Rubber=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_K2Rubber.M_K2Rubber"));
-    auto Panel=[&](USceneComponent* Parent,const TCHAR* Name,UMaterialInterface* Mat,FVector P)
+    auto Panel=[&](USceneComponent* Parent,const TCHAR* Name,UMaterialInterface* Mat,FVector P,bool Reverse=false)
     {
         auto Path=FString::Printf(TEXT("/Game/Shoto/K2/KitsuneII/StaticMeshes/%s.%s"),Name,Name);
         auto* Shape=LoadObject<UStaticMesh>(nullptr,*Path);
@@ -102,7 +102,9 @@ void AKitsune::DressCity()
         auto* PanelMesh=Part(Parent,Mat,P,{100,100,100});
         const FString Section(Name);
         PanelMesh->bDisallowNanite=Section==TEXT("Windows") || Section==TEXT("Dash") ||
-            Section==TEXT("Buckets") || Section==TEXT("Stitch");
+            Section==TEXT("Buckets") || Section==TEXT("Stitch") || Section==TEXT("Driver") ||
+            Section==TEXT("Lip") || Section==TEXT("Spokes");
+        if(Reverse) PanelMesh->SetRelativeRotation(FRotator(0,180,0));
         PanelMesh->SetStaticMesh(Shape);
         if(FCString::Strcmp(Name,TEXT("Windows"))==0)
         {
@@ -132,6 +134,8 @@ void AKitsune::DressCity()
     auto* Alloy=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Aluminio.M_Aluminio"));
     auto* Graphite=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Grafito.M_Grafito"));
     auto* Bronze=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Bronce.M_Bronce"));
+    Panel(Body,TEXT("Driver"),Upholstery({.028f,.042f,.074f},.4f),{0,0,-54});
+    Panel(Body,TEXT("Helmet"),Finish({.74f,.71f,.62f}),{0,0,-54});
     // Retain the original hubs as animation pivots but replace their flat inserts.
     for(int I=0;I<4;I++)
     {
@@ -142,13 +146,14 @@ void AKitsune::DressCity()
         auto Rim=[&](UMaterialInterface* M,double Offset,double D,double W,double X=0,double Z=0){
             Part(Hub,M,{X,Side*Offset,Z},{D,D,W},{0,0,90},true);
         };
-        Rim(Alloy,-1.4,44,5);
-        Rim(Graphite,.6,41,1.5);
-        Rim(Black,1.2,38,1);
-        Rim(Chrome,1.7,27,.6);
-        Rim(Graphite,2,17,.7);
-        Rim(Bronze,2.6,11,2.6);
-        Rim(Graphite,4,5.3,.6);
+        Panel(Hub,TEXT("Lip"),Alloy,{},Side<0);
+        Panel(Hub,TEXT("Spokes"),Bronze,{},Side<0);
+        Rim(Graphite,-3,42,5);
+        Rim(Black,-.65,38,.5);
+        Rim(Alloy,-.22,30,.45);
+        Rim(Graphite,.2,16,.65);
+        Rim(Bronze,1.1,11,2.6);
+        Rim(Graphite,2.5,5.3,.6);
         for(int J=0;J<5;J++)
         {
             const double A=J*72.+9;
@@ -156,17 +161,12 @@ void AKitsune::DressCity()
                 const double T=FMath::DegreesToRadians(Angle);
                 return FVector(FMath::Cos(T)*Radius,Side*Depth,FMath::Sin(T)*Radius);
             };
-            auto Spoke=[&](FVector P,FVector Q,double W){
-                Part(Hub,Bronze,(P+Q)*.5,{(P-Q).Size()+.5,1.65,W},(Q-P).Rotation());
-            };
-            Spoke(Point(A,4,3.2),Point(A,10,3.6),3.8);
-            for(int Sign:{-1,1}) Spoke(Point(A,9,3.6),Point(A+Sign*15,20.6,1.8),1.86);
-            FVector Bolt=Point(A+36,4,4.1);
-            Rim(Alloy,4.2,1.45,1.2,Bolt.X,Bolt.Z);
+            FVector Bolt=Point(A+36,4,2.6);
+            Rim(Alloy,2.6,1.45,1.2,Bolt.X,Bolt.Z);
             for(int K=0;K<3;K++)
             {
                 FVector Vent=Point(A+K*24,12,2.1);
-                Rim(Black,2.1,1.06,.31,Vent.X,Vent.Z);
+                Rim(Black,.05,.84,.18,Vent.X,Vent.Z);
             }
         }
     }
@@ -198,9 +198,14 @@ void AKitsune::DressCity()
                 Part(Body,M,Center+Aim.Vector()*Offset,{Size,Size,Depth},{90,Aim.Yaw,0},true);
             };
             Optic(Graphite,0,9.8,5.5);
-            Optic(Alloy,2.6,8.6,.9);
+            Optic(Alloy,2.6,9,.9);
+            Optic(Black,3.03,8.25,.38);
             Optic(Glass,3.2,7.2,.7);
-            Optic(Unit?Chrome:Projectors.Get(),3.7,Unit?4.8:5.7,.5);
+            Optic(Chrome,3.61,6.25,.25);
+            Optic(Graphite,3.78,5.86,.24);
+            auto* Dome=Part(Body,Unit?Glass:Projectors.Get(),Center+Aim.Vector()*3.91,
+                            {1.82,5.25,5.25},Aim);
+            Dome->SetStaticMesh(Oval);
         }
         Part(Body,Amber,{179.3,S*70.,5.4},{3,6,6},{0,S*37.,0});
         for(int Slot=0;Slot<3;Slot++)
@@ -218,7 +223,8 @@ void AKitsune::DressCity()
                 Part(Body,Mat,{X-12+(Y>50?1.7:0),S*Y,21},{Diameter*R,Diameter*R,Depth},{90,0,0},true);
             };
             Disc(Black,-182.9,16.3,2.8);
-            Disc(Ruby,-184.5,14.5,.9);
+            Disc(Chrome,-184.34,15.15,.64);
+            Disc(Ruby,-184.65,14.5,.9);
             Disc(Lens,-185.1,12.4,.6);
             Disc(Ruby,-185.55,9.1,.45);
             Disc(Lens,-185.9,6.8,.34);
