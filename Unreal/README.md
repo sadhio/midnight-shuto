@@ -1,8 +1,20 @@
 # Matsukage · 松影
 
-Abre **[CONDUCIR.cmd](CONDUCIR.cmd)** para salir a Matsukage. La red mide unos 1,86 km. El anillo exterior recorre 1,34 km y las dos vías interiores suman otros 520 m. El Akira sigue estacionado y el RPG permanece en Godot.
+Abre **[CONDUCIR.cmd](CONDUCIR.cmd)** para salir a Matsukage. La red mide unos 1,86 km. El anillo exterior recorre 1,34 km y las dos vías interiores suman otros 520 m. El Akira sigue estacionado. El progreso en Unreal es independiente de Godot.
 
 Desde la salida, sigue recto por el túnel y toma la curva a la derecha. En el primer paso de peatones después de la curva, sigue recto para rodear el distrito o gira a la derecha para entrar en la avenida central. Desde ahí puedes girar a la izquierda para cruzar hasta el lado este. El minimapa mantiene el norte arriba. La flecha naranja indica tu orientación.
+
+## Trabajos nocturnos
+
+Usa **J** o **RB** con el auto detenido. Las dos actividades se hacen desde el asiento del conductor.
+
+- **Repartos**. Al arrancar, acepta el paquete de Haru con J. Sigue el cuadrado amarillo del mapa y vuelve a pulsar J junto al cliente. El contador de metros indica distancia en línea recta. Vuelve a Matsukage para el siguiente encargo. Rin, Ken y Yui pagan respectivamente 1.500, 2.000 y 2.500 yenes más 50 XP por viaje.
+- **Turno de Hikari**. Aparca en las líneas amarillas junto a Aki, en la F verde. Pulsa J para empezar a servir y otra vez cuando la aguja amarilla entre en la franja verde. El pedido rota entre 12, 16, 20 y 24 litros. Si cortas a un litro o menos del objetivo ganas 800 yenes y 25 XP. Si te mueves se cancela. Para cargar tu propio tanque usa F fuera del turno.
+- **Progreso**. Cada 100 XP subes de nivel. El juego guarda saldo, XP, servicios, entregas y paquete pendiente en Saved/SaveGames/Matsukage.txt. Los turnos a medias y la posición del auto no se guardan. Todavía no hay tiendas para gastar el saldo en Unreal.
+
+Los 28 transeúntes siguen recorridos de acera y usan paraguas con lluvia. Hay cinco personajes de trabajo. Todos son modelos articulados sencillos, sin colisión ni conversación libre.
+
+Ejecuta **./VerificarTrabajos.ps1** desde Unreal para probar los encargos, la cancelación, la precisión del surtidor y el guardado de prueba en Saved/Tests/ShiftTest.txt. La prueba coloca el auto en cada parada y genera capturas de la partida.
 
 ## Noche de lluvia
 
