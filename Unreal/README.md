@@ -30,6 +30,7 @@ Kiba tiene almacenes y muelles de carga, Sumire tiene locales de comida con faro
 | A / D | Girar. También sirven las flechas |
 | Espacio | Freno de mano |
 | C | Cambiar entre seguimiento, vista alta, capó, tres cuartos y conductor |
+| O | Vista baja trasera, tres cuartos frontal y regreso a seguimiento. H oculta los indicadores |
 | V | Entrar a la cabina o volver a la vista anterior |
 | G | Alternar entre automática y manual con el coche detenido |
 | Shift | Mantener pisado el embrague en manual |
@@ -103,7 +104,7 @@ Procedencia de edificios, auto y superficies en [créditos](../assets/ATTRIBUTIO
 
 ## Comparar la calle de Kiba
 
-Abre [Galería](Galeria.html) y mueve el control bajo Kiba. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
+Abre [Galería](Galeria.html) y elige Kiba para comparar la calle o Turno para comparar los acabados del Kitsune. Mueve el control bajo la foto. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
 
 Los materiales de Superficies.py están incluidos en Content/Shoto/Acabados. El asfalto usa coordenadas del mundo en centímetros para mantener la escala en curvas e intersecciones. Las zonas de agua alteran el brillo y el relieve, y se conservan al apagar las partículas de lluvia. Las vitrinas simulan estanterías con paralaje según la cámara. No contienen interiores transitables.
 

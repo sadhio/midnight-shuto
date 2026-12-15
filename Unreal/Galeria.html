@@ -14,23 +14,24 @@ figure{position:relative;overflow:hidden}
 <main>
 <header><h1>MATSUKAGE <em>96</em>　松影</h1><small>SHŌTŌ　/　UNREAL ENGINE 5.9　/　LUMEN</small></header>
 <figure><a id="full" target="_blank"><img id="photo" alt="Avenida Matsukage"></a>
-<img id="before" src="Saved/Shots/KibaAntes.png" alt="Kiba en la versión anterior"><div id="split" hidden></div></figure>
-<label id="compare"><small>ACTUAL</small><input id="mix" aria-label="Porcentaje de la captura anterior de Kiba" type="range" value="0" min="0" max="100"><small>ANTERIOR</small></label>
+<img id="before" src="Saved/Shots/KibaAntes.png" alt="Versión anterior"><div id="split" hidden></div></figure>
+<label id="compare"><small>ACTUAL</small><input id="mix" aria-label="Porcentaje de la captura anterior" type="range" value="0" min="0" max="100"><small>ANTERIOR</small></label>
 <footer><button id="prev" aria-label="Anterior">←</button><span id="caption" aria-live="polite"></span><button id="next" aria-label="Siguiente">→</button></footer>
 <nav aria-label="Vistas"></nav>
 <footer><a href="Saved/Shots/Antes.png">Ver la primera prueba de iluminación</a><span>← → Cambiar vista · Clic en la imagen para ampliar</span></footer>
 </main>
 <script>
-const views=['Kiba','Encargo','Entrega','Sumire','Turno','Cobro','Quinta','Manual','Cabina','Cambio','Volante','Barrido','Seco','Hikari','Lluvia','Surtidor','Lleno','Ruta10','CruceTokyo','Interior2','Interior5','Ruta21','Ruta40','Ruta2','Ruta0','Marcha','Regreso','Capo','Conduccion','Matsukage','Salida','Calle','Kitsune','Viaducto','Akira','Acceso'];
+const views=['Indigo','Frente','Kiba','Encargo','Entrega','Sumire','Turno','Cobro','Quinta','Manual','Cabina','Cambio','Volante','Barrido','Seco','Hikari','Lluvia','Surtidor','Lleno','Ruta10','CruceTokyo','Interior2','Interior5','Ruta21','Ruta40','Ruta2','Ruta0','Marcha','Regreso','Capo','Conduccion','Matsukage','Salida','Calle','Kitsune','Viaducto','Akira','Acceso'];
 const titles={Ruta10:'Curva',CruceTokyo:'Cruce',Interior2:'Central',Interior5:'Transversal',Ruta21:'Avenida',Ruta40:'Este',Ruta2:'Túnel',Ruta0:'Estación'};
 const src=i=>'Saved/Shots/'+views[i]+'.png';
 const get=id=>document.getElementById(id);
+const previous={Kiba:'KibaAntes',Turno:'KitsuneAntes'};
 let current=0;
 function compare(){
  const n=Number(get('mix').value);
  get('before').style.clipPath='inset(0 '+(100-n)+'% 0 0)';
  get('split').style.left=n+'%';
- get('split').hidden=current!==0||n===0||n===100;
+ get('split').hidden=!previous[views[current]]||n===0||n===100;
 }
 get('mix').oninput=compare;
 const buttons=views.map((name,i)=>{
@@ -42,7 +43,8 @@ const buttons=views.map((name,i)=>{
 });
 function show(i){
  current=(i+views.length)%views.length;
- get('before').hidden=get('compare').hidden=current!==0;
+ get('before').hidden=get('compare').hidden=!previous[views[current]];
+ if(previous[views[current]])get('before').src='Saved/Shots/'+previous[views[current]]+'.png';
  compare();
  get('photo').src=get('full').href=src(current);
  get('photo').alt=titles[views[current]]||views[current];
