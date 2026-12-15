@@ -53,19 +53,24 @@ void AKitsune::MakeCabin()
     };
     Cabin=Pivot(GetRootComponent(),Eye);
     auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cabina.M_Cabina"));
+    auto* Leather=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cuero.M_Cuero"));
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     auto* Cylinder=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     auto* Sphere=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    auto Finish=[&](FLinearColor Color,FLinearColor Light,float Rough=.68f){
-        auto* M=UMaterialInstanceDynamic::Create(Base,this);
+    auto Finish=[&](FLinearColor Color,FLinearColor Light,float Rough=.68f,float Grain=0.f){
+        auto* M=UMaterialInstanceDynamic::Create(Grain>0?Leather:Base,this);
+        if(Grain>0) M->SetScalarParameterValue(TEXT("Escala"),Grain);
         M->SetVectorParameterValue(TEXT("Tono"),Color);
         M->SetVectorParameterValue(TEXT("Luz"),Light);
         M->SetScalarParameterValue(TEXT("Grano"),Rough);
         return M;
     };
     auto* Ink=Finish({.006f,.006f,.009f},{.002f,.002f,.003f});
-    auto* Trim=Finish({.028f,.031f,.043f},{.009f,.012f,.019f});
-    auto* Pad=Finish({.018f,.021f,.026f},{.004f,.006f,.008f},.43f);
+    auto* Trim=Finish({.031f,.036f,.049f},{.012f,.016f,.024f},.62f,72);
+    auto* Pad=Finish({.025f,.027f,.032f},{.007f,.009f,.012f},.49f,32);
+    auto* Hide=Finish({.08f,.066f,.052f},{.021f,.017f,.015f},.48f,52);
+    auto* Piping=Finish({.34f,.11f,.025f},{.21f,.048f,.012f},.56f);
+    auto* Denim=Finish({.055f,.072f,.10f},{.016f,.023f,.039f},.83f,65);
     auto* Alloy=Finish({.16f,.17f,.19f},{.04f,.046f,.06f},.32f);
     auto* Blue=Finish({.014f,.037f,.22f},{.003f,.008f,.023f},.18f);
     auto* Amber=Finish({.2f,.06f,.01f},{2.6f,.76f,.12f});
@@ -112,6 +117,11 @@ void AKitsune::MakeCabin()
         return T;
     };
     // Hood, dashboard crash pad, A pillars and door caps.
+    auto* Glazing=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Parabrisas.M_Parabrisas"));
+    auto* Pane=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane"));
+    Piece(Cabin,Glazing,Glass(-36,33)-FVector(.65,0,0),{154,66,1},
+          FRotationMatrix::MakeFromXY(FVector::RightVector,Glass(0,1)-Glass(0,0)).Rotator(),Pane);
+    for(double Y:{-115.,43.}) Piece(Cabin,Glazing,{31,Y,0},{145,44,1},{0,0,90},Pane);
     Piece(Cabin,Blue,{172,-36,-26},{117,176,7},{-5,0,0});
     Piece(Cabin,Trim,{100,-36,-36},{32,170,31});
     Piece(Cabin,Pad,{91,-36,-24},{24,169,8});
@@ -214,6 +224,58 @@ void AKitsune::MakeCabin()
         Line(Column,Pad,{9,0,1},{8,Y,3},1.42);
         Line(Column,Trim,{8,Y*.73,3},{8,Y,3},2.29);
     }
+    // Five-speed H pattern with a short leather boot on the centre tunnel.
+    Piece(Cabin,Pad,{36,-25,-52},{39,18,18},{-9,0,0});
+    Piece(Cabin,Alloy,{39,-25,-42},{16,14,.7});
+    for(int I=0;I<6;I++)
+        Piece(Cabin,I%2?Trim:Pad,{39,-25,-41.6+I*.84},{14.-I*1.55,12.-I*1.32,1.55},{0,0,0},Cylinder);
+    Shifter=Pivot(Cabin,{39,-25,-40});
+    Piece(Shifter,Alloy,{0,0,7},{1.58,1.58,12},{0,0,0},Cylinder);
+    Piece(Shifter,Ink,{0,0,12},{3.45,3.45,4},{0,0,0},Cylinder);
+    Piece(Shifter,Hide,{0,0,14.6},{5.6,5.6,6.2},{0,0,0},Sphere);
+    Piece(Shifter,Alloy,{-.35,0,16.87},{3.8,3.8,.46},{56,0,0},Cylinder);
+    auto* Cap=Pivot(Shifter,{-.75,0,17.15},{-56,0,0});
+    Piece(Cap,Ink,{0,0,0},{3.45,3.45,.32},{90,0,0},Cylinder);
+    Text(Cap,{-.22,0,.86},TEXT("1 3 5"),.66f,FColor(235,221,180));
+    Text(Cap,{-.22,0,-.86},TEXT("2 4 R"),.66f,FColor(235,221,180));
+    for(int I=-1;I<=1;I++) Piece(Cap,Alloy,{-.24,I*.88,0},{.07,.08,.96});
+    Piece(Cap,Alloy,{-.24,0,0},{.07,1.83,.08});
+
+    // Local X reaches through the rim. Each wrist follows its own grip point.
+    for(int S:{-1,1})
+    {
+        auto* Palm=Pivot(Cabin,{0,0,0});
+        Gloves.Add(Palm);
+        auto* Sleeve=Pivot(Cabin,{0,0,0});
+        Sleeves.Add(Sleeve);
+        Piece(Sleeve,Denim,{0,0,.46},{10.2,10.2,1.17},{0,0,0},Sphere);
+        Piece(Sleeve,Denim,{0,0,.78},{8.4,8.4,.45},{0,0,0},Cylinder);
+        Piece(Sleeve,Pad,{0,0,.94},{8.6,8.6,.13},{0,0,0},Cylinder);
+        Piece(Sleeve,Piping,{0,0,.90},{8.73,8.73,.012},{0,0,0},Cylinder);
+        Piece(Palm,Pad,{-5,S*2.65,-3.7},{8.4,6.7,7.3},{33,0,0},Sphere);
+        Piece(Palm,Hide,{-2.9,S*2.16,-.7},{7.3,6.2,10.6},{21,0,0},Sphere);
+        Piece(Palm,Pad,{-4.25,S*3.52,-1.1},{4.4,4.4,8.9},{22,0,0},Sphere);
+        Piece(Palm,Hide,{-5.95,S*3.6,-1.7},{1.14,3.5,6.55},{19,0,0},Sphere);
+        for(int J=-1;J<=1;J++)
+            Line(Palm,Ink,{-6.08,S*(3.6+J*.91),-.9},{-5.27,S*(3.6+J*.91),1.75},.25);
+        for(int J=0;J<4;J++)
+        {
+            double Z=3.12-1.93*J;
+            double T=J==3?.84:1;
+            auto* Knuckle=Pivot(Palm,{-.8,S*2.95,Z});
+            Fingers.Add(Knuckle);
+            Piece(Knuckle,Hide,{.3,0,0},{4.9*T,2.56,2.02*T},{0,-S*9.,0},Sphere);
+            Line(Knuckle,Pad,{1.49,0,0},{3.48*T,-S*1.83,0},1.79*T);
+            Piece(Knuckle,Hide,{3.38*T,-S*2.52,0},{2.14*T,3.14,1.83*T},{0,S*13.,0},Sphere);
+            Line(Knuckle,Ink,{3.29*T,-S*3.35,0},{1.84*T,-S*4.56,0},1.6*T);
+            Piece(Knuckle,Trim,{-1.35,S*.83,0},{1.84,1.34,1.49*T},{0,0,0},Sphere);
+        }
+        // Opposed thumbs cover the inner seam of the wheel.
+        Piece(Palm,Hide,{-3.65,-S*.97,.15},{3.42,4.28,6.25},{5,0,S*21.},Sphere);
+        Piece(Palm,Hide,{-2.06,-S*2.45,2.7},{5.1,2.77,2.97},{28,-S*7.,0},Sphere);
+        Piece(Palm,Pad,{-.64,-S*2.41,3.55},{2.77,2.57,2.24},{0,0,0},Sphere);
+        Line(Palm,Piping,{-6.8,S*2.2,-4.45},{-6.45,S*4.95,-3.85},.28);
+    }
     Piece(Cabin,Ink,{60,31,-26},{4,15,11});
     for(int I=0;I<6;I++) Piece(Cabin,Trim,{57.95,31,-29.6+I*1.42},{.8,13,.64});
     Piece(Cabin,Alloy,{57.4,31,-26},{.4,3,.41});
@@ -264,7 +326,8 @@ void AKitsune::MakeCabin()
         Piece(Blade,Pad,{.25,0,36},{1.5,1.25,51});
         Piece(Blade,Alloy,{-.55,0,36},{.13,.19,48});
     }
-    Beads=Instances(Cabin,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Llovizna.M_Llovizna")),Sphere);
+    Beads=Instances(Cabin,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Gota.M_Gota")),Sphere);
+    Beads->SetTranslucentSortPriority(2);
     FRandomStream Rand(1996);
     for(int I=0;I<750;++I)
     {
@@ -288,6 +351,7 @@ void AKitsune::CockpitTick(float Dt)
     SteeringWheel->SetRelativeRotation(FRotator(0,0,WheelTurn));
     float Values[]={RPM/8000.f,FMath::Abs(Speed)*.036f/180.f,Fuel/50.f,.23f+.26f*FMath::Min(1.f,GetWorld()->GetTimeSeconds()/80.f)};
     for(int I=0;I<4;I++) Hands[I]->SetRelativeRotation(FRotator(0,0,(I<2?128:84)*(2*Values[I]-1)));
+    DriverTick(Dt);
     if(DisplayedGear!=Gear)
     {
         DisplayedGear=Gear;
@@ -319,10 +383,48 @@ void AKitsune::CockpitTick(float Dt)
             if(A>=FMath::Min(LastSweep,Angle)-.02 && A<=FMath::Max(LastSweep,Angle)+.02 &&
                FMath::Square(Y-Drop.X)+Drop.Y*Drop.Y<3782) Drop.Z=-.05-.12*(I%6);
         }
-        const double Radius=FMath::Max(0.,Drop.Z)*(.0013+.00044*(I%11));
+        const double Radius=FMath::Max(0.,Drop.Z)*(.0017+.00061*(I%11));
         Spots[I].SetLocation(Glass(Drop.X,Drop.Y));
         Spots[I].SetScale3D({Radius*.5,Radius,Radius*1.32});
     }
     LastSweep=Angle;
     Beads->BatchUpdateInstancesTransforms(0,Spots,false,true,true);
+}
+
+void AKitsune::DriverTick(float Dt)
+{
+    if(DisplayedGear!=Gear)
+    {
+        LeverStart=Shifter->GetRelativeRotation().RotateVector({0,0,14.6});
+        LeverEnd=Gear==0?FVector(0,0,14.6):FVector(Gear>0 && Gear%2?2.9:-2.9,
+            Gear<0?2.7:Gear<3?-2.7:0.,14.1);
+        ShiftClock=DisplayedGear<-1?1:0;
+    }
+    ShiftClock=FMath::Min(1.f,ShiftClock+Dt/.67f);
+    const double T=ShiftClock;
+    const double Reach=FMath::SmoothStep(0.,.32,T)-FMath::SmoothStep(.63,1.,T);
+    const double Open=FMath::Sin(Reach*PI);
+    const FVector Neutral(0,0,14.6);
+    const FVector Stick=FMath::Lerp(FMath::Lerp(LeverStart,Neutral,FMath::SmoothStep(.32,.48,T)),
+        LeverEnd,FMath::SmoothStep(.48,.63,T));
+    Shifter->SetRelativeRotation(FRotationMatrix::MakeFromZ(Stick).Rotator());
+    const FVector Knob=Shifter->GetRelativeLocation()+Stick;
+    for(int I=0;I<2;I++)
+    {
+        const double S=I?1.:-1.;
+        const double Move=I?0.:Reach;
+        // Let the rim slide during tight turns instead of crossing the forearms.
+        const double Roll=FMath::Clamp(double(WheelTurn),-59.,59.);
+        const FTransform Column=SteeringWheel->GetAttachParent()->GetRelativeTransform();
+        const FVector Grip=Column.TransformPosition(Radial(S*84.+Roll,17.6));
+        const FVector P=FMath::Lerp(Grip,Knob,Move)+FVector(-5,0,4)*FMath::Sin(Move*PI);
+        auto* Hand=Gloves[I].Get();
+        Hand->SetRelativeLocationAndRotation(P,FRotator(-7-18*Move,-S*9+Move*32,Roll*.72*(1-Move)));
+        for(int J=0;J<4;J++)
+            Fingers[I*4+J]->SetRelativeRotation(FRotator(0,S*(I?0.:Open*39.+Move*15.),0));
+        const FVector Wrist=Hand->GetRelativeTransform().TransformPosition({-6.2,S*2.6,-4.4});
+        const FVector Elbow(-3,S*23,-48);
+        Sleeves[I]->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Wrist-Elbow).ToQuat(),
+            Elbow,FVector(1,1,(Wrist-Elbow).Size())));
+    }
 }

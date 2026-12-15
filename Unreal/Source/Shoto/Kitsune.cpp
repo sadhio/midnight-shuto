@@ -422,11 +422,11 @@ void AKitsune::Tick(float Dt)
         if(Prev<5 && TestTime>=5) WiperMode=0;
         if(Prev<6 && TestTime>=6) SetView(0);
         if(Prev<7 && TestTime>=7) SetView(4);
-        for(float Mark:{.85f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
+        for(float Mark:{.85f,1.60f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
         {
             UE_LOG(LogTemp,Display,TEXT("CABIN_SAMPLE %.2f view=%d kmh=%.1f rpm=%.0f wheel=%.1f sweep=%.2f"),Mark,View,Speed*.036f,RPM,WheelTurn,LastSweep);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
-                (Mark<1?TEXT("Volante.png"):Mark<2?TEXT("Cabina.png"):Mark<4?TEXT("Barrido.png"):Mark<6?TEXT("Seco.png"):Mark<7?TEXT("Exterior.png"):TEXT("RegresoCabina.png"))),true,false);
+                (Mark<1?TEXT("Volante.png"):Mark<1.8f?TEXT("Cambio.png"):Mark<2?TEXT("Cabina.png"):Mark<4?TEXT("Barrido.png"):Mark<6?TEXT("Seco.png"):Mark<7?TEXT("Exterior.png"):TEXT("RegresoCabina.png"))),true,false);
         }
         if(TestTime>8.4f) PC->ConsoleCommand(TEXT("quit"));
     }

@@ -39,6 +39,14 @@ public:
 private:
     UPROPERTY() TObjectPtr<USceneComponent> Cabin;
     UPROPERTY() TObjectPtr<USceneComponent> SteeringWheel;
+    UPROPERTY() TObjectPtr<USceneComponent> Shifter;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Gloves;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Sleeves;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fingers;
+    float ShiftClock=1;
+    FVector LeverStart=FVector::ZeroVector;
+    FVector LeverEnd=FVector::ZeroVector;
+    void DriverTick(float Dt);
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Hands;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Blades;
     UPROPERTY() TObjectPtr<class UTextRenderComponent> ShiftIndicator;
