@@ -8,7 +8,7 @@ raw=(Path(__file__).resolve().parent/"Saved/KitsuneII.glb").read_bytes()
 magic,version,length,n,kind=struct.unpack_from("<4sIII4s",raw)
 assert magic==b"glTF" and version==2 and length==len(raw) and kind==b"JSON"
 doc=json.loads(raw[20:20+n])
-assert {m["name"] for m in doc["meshes"]}=={"Coach","Glazing","Tyres","Rolling","Seals","Dash","Buckets","Stitch","Windows"}
+assert {m["name"] for m in doc["meshes"]}=={"Coach","Glazing","Tyres","Rolling","Seals","Dash","Buckets","Stitch","Windows","Driver","Helmet","Lip","Spokes"}
 
 def values(index,fmt):
     acc=doc["accessors"][index]
@@ -33,6 +33,13 @@ for mesh in doc["meshes"]:
         u,v,w=[x-y for x,y in zip(b,a)]
         x,y,z=[x-y for x,y in zip(c,a)]
         assert math.hypot(v*z-w*y,w*x-u*z,u*y-v*x)>1e-12,(name,i)
+    # GLB axes are forward, up, right. Keep helmet inside roof on the RHD side.
+    if name in ("Helmet","Driver"):
+        assert all(0<right<.7 and .32<up<1.27 for _,up,right in points),name
+    if name in ("Lip","Spokes"):
+        radii=[math.hypot(x,z) for x,z,y in points]
+        assert all(0<y<.045 for x,z,y in points),name
+        assert .19<max(radii)<.225 and min(radii)>.039,name
     if name=="Rolling":
         assert abs(max(math.hypot(x,z) for x,z,y in points)-.32)<1e-5
     print(name,len(points),"vertices",len(indices)//3,"triangles")

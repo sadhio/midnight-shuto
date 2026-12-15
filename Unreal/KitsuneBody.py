@@ -78,7 +78,7 @@ def wing(x,z):
 def lower(x):
     d=min(abs(x+111),abs(x-113))
     return 32+sqrt(max(0,36**2-d*d)) if d<=36 else max(12,32-(d-36)*10)
-xs=sorted(set(range(-192,193,2))|{k+d for k in (-111,113) for d in (-38,-37,-36,-35,35,36,37,38)})
+xs=sorted(set(range(-192,193,2))|{k+d for k in (-111,113) for d in (-35.95,-35.8,-35.5,35.5,35.8,35.95,-38,-37,-36,-35,35,36,37,38)})
 def deck(x,t):
     z=belt(x)+2.4*(1-t*t)
     return x,(width(x)-corner(x)-8)*t,z
@@ -100,7 +100,16 @@ for side in (-1,1):
     for axle in (-111,113):
         path=[x for x in xs if abs(x-axle)<=38]
         patch(TRIM,path,[0,1],lambda x,t:(x,side*(wing(x,lower(x))-t*21),lower(x)),(0,0,-1))
-        line(PAINT,[sidepoint(x,lower(x)) for x in path],.9)
+        # Folded fender flange: recessed return, highlight and flush outer edge.
+        def flange(x,k):
+            d=x-axle
+            h=max(0,lower(x)-32)
+            run,rise=[(0,-1.2),(.25,.72),(1.6,1.08),(2.9,.12),(3.6,-.2)][k]
+            u=x+run*d/36
+            z=lower(x)+run*h/36
+            return u,side*(wing(u,z)+rise),z
+        patch(PAINT,path,range(5),flange,(0,side,0))
+        line(TRIM,[flange(x,0) for x in path],.36)
     # Sill extrusion and panel gaps follow the curved skin.
     box(TRIM,(1,side*87,11),(148,9,5))
     box(PAINT,(1,side*87,15),(146,8,5))
@@ -112,7 +121,13 @@ for side in (-1,1):
     line(TRIM,[deck(x,side*.76) for x in range(76,193,2)],.36)
     line(PAINT,[deck(x,side*(.42+.001*(x-76))) for x in range(76,183,2)],.61)
     line(TRIM,[deck(x,side*.83) for x in range(-192,-122,2)],.36)
-    box(TRIM,(-37,side*90,69),(14,3.4,2.7))
+    for sign in (-1,1):
+        line(TRIM,[sidepoint(sign*x,49.8) for x in range(146,193)],.28)
+    line(TRIM,[deck(76,side*.76*t) for t in steps(18)],.28)
+    line(TRIM,[deck(-122,side*.83*t) for t in steps(18)],.28)
+    cushion_path=[sidepoint(-39+14*t,69+.65*sin(pi*t)) for t in steps(12)]
+    line(TRIM,cushion_path,1.6)
+    line(PAINT,[(x,y+side*1.28,z+.5) for x,y,z in cushion_path],.76)
     box(TRIM,(40,side*88,87),(12,16,4))
     # Rounded aerodynamic mirrors.
     patch(TRIM,[i*pi/12 for i in range(25)],[(t-.5)*3.09 for t in steps(12)],
@@ -196,6 +211,26 @@ for a in (.12,pi-.12,pi*1.5):
     line(TRIM,[rim(a,3),rim(a,17)],1.54)
 line(PAD,[(-1,36,90),(23,36,80)],5.2)
 cushion(PAD,(-2,36,90),(4,7,6))
+# Seated driver with pearl helmet, wraparound visor and harness.
+SUIT="Driver"
+cushion(SUIT,(-24,36,77),(10,17,22),4)
+for sign in (-1,1):
+    y=36+sign*16
+    cushion(SUIT,(-24,y,90),(7,6,7))
+    elbow=(-18,y+sign*4,77)
+    hand=rim(.32 if sign==1 else pi-.32)
+    line(SUIT,[(-26,y,91),elbow,(-13,y+sign*4,82),hand],4.4)
+    cushion(SUIT,elbow,(4.6,4.6,5))
+    cushion(TRIM,hand,(4,3.6,5.2))
+    line(ACCENT,[(hand[0]-3,hand[1],hand[2]-3),hand],1.4)
+    line(SEAT,[(-28,y-sign*6,98),(-18,y-sign*7,91),(-13,36+sign*4,69)],2)
+    cushion(SUIT,(-7,36+sign*9,57),(23,8,7))
+cushion(TRIM,(-26,36,98),(8,8,6))
+cushion("Helmet",(-26,36,111),(13,11.7,13))
+cushion(GLASS,(-18,36,112),(7,11.9,5.4))
+for sign in (-1,1):
+    cushion(TRIM,(-24,36+sign*11.8,112),(2,.7,2))
+    line(SEAT,[(-36,36+sign*9,107),(-26,36+sign*11.8,106),(-15,36+sign*9,105)],.66)
 # Rear demister lines are fixed to the inside of the raked backlight.
 for v in (.2,.32,.44,.56,.68,.8):
     x,y,z=pane(0,v)
@@ -259,6 +294,23 @@ for j in range(len(section)-1):
     patch("Rolling",[t*2*pi for t in steps(72)],[0,1],
           lambda a,t:(mix(r,nr,t)*cos(a),mix(y,ny,t),mix(r,nr,t)*sin(a)),
           lambda a,t:((ny-y)*cos(a),r-nr,(ny-y)*sin(a)))
+# Turned outer lip and concave split spokes, local +Y faces out.
+def lathe(name,profile):
+    for (r,y),(nr,ny) in zip(profile,profile[1:]):
+        patch(name,[2*pi*t for t in steps(96)],[0,1],
+              lambda a,t:(mix(r,nr,t)*cos(a),mix(y,ny,t),mix(r,nr,t)*sin(a)),
+              lambda a,t:((y-ny)*cos(a),nr-r,(y-ny)*sin(a)))
+lathe("Lip",[(18.8,.3),(19.2,2.9),(20.6,3.4),(20.9,4),(21.7,4),(22.1,3.55),(22,1)])
+
+for j in range(5):
+    a=pi*(.05+.4*j)
+    for sign in (-1,1):
+        def spoke(t,b):
+            r=4+15.7*t
+            w=sign*(.94+3.2*t*t)+(.96-.26*t)*cos(b)
+            return r*cos(a)-w*sin(a),1.5+1.65*t*t+.74*sin(b),r*sin(a)+w*cos(a)
+        patch("Spokes",steps(16),[2*pi*t for t in steps(12)],spoke,
+              lambda t,b:(-sin(a)*cos(b),sin(b),cos(a)*cos(b)))
 doc=dict(asset=dict(version="2.0"),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],accessors=[],bufferViews=[])
 data=bytearray()
 for name,(verts,normals,indices) in parts.items():
