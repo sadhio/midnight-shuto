@@ -100,3 +100,11 @@ Los scripts CrearCalle, Noche, Distrito, Acabados y Llantas son herramientas de 
 Preview.png es una referencia renderizada en Godot. Para regenerar los archivos de SourceArt desde la raíz se usa Godot 4.8 con --path . --script res://tests/matsukage.gd. Esto sobrescribe el GLB, las luces y la referencia, sin sustituir los activos ya importados.
 
 Procedencia de edificios, auto y superficies en [créditos](../assets/ATTRIBUTIONS.md). El nivel tiene colisión básica de calzada y no incluye todavía colisiones individuales de edificios.
+
+## Comparar la calle de Kiba
+
+Abre [Galería](Galeria.html) y mueve el control bajo Kiba. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
+
+Los materiales de Superficies.py están incluidos en Content/Shoto/Acabados. El asfalto usa coordenadas del mundo en centímetros para mantener la escala en curvas e intersecciones. Las zonas de agua alteran el brillo y el relieve, y se conservan al apagar las partículas de lluvia. Las vitrinas simulan estanterías con paralaje según la cámara. No contienen interiores transitables.
+
+Para regenerar esos cuatro materiales desde la carpeta Unreal usa UnrealEditor-Cmd.exe con Shoto.uproject y los argumentos -run=pythonscript -AllowCommandletRendering -script=Superficies.py (ruta absoluta al script). VerificarTrabajos.ps1 comprueba que se carguen los cuatro en la escena.
