@@ -10,6 +10,10 @@
 struct FStreetCar
 {
     TWeakObjectPtr<AActor> Model;
+    TWeakObjectPtr<USceneComponent> Rims[4];
+    TWeakObjectPtr<class UPointLightComponent> RearGlow;
+    double Spin=0;
+    bool Braking=false;
     double Distance=0, Velocity=0;
     int Direction=1;
 };

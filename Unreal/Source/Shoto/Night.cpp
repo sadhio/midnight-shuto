@@ -174,7 +174,12 @@ void AKitsune::DressCity()
                 Part(Root,Black,{Axle,S*77.,31},{63,63,21},{0,0,90},true);
                 Part(Root,Chrome,{Axle,S*88.,31},{38,38,2},{0,0,90},true);
                 Part(Root,Black,{Axle,S*89.,31},{32,32,1},{0,0,90},true);
-                for(int K=0;K<4;K++) Part(Root,Chrome,{Axle,S*90.,31},{33,1.5,4},{K*45.,0,0});
+                auto* Hub=NewObject<USceneComponent>(Model);
+                Hub->SetupAttachment(Root);
+                Hub->SetRelativeLocation({Axle,S*90.,31});
+                Hub->RegisterComponent();
+                Car.Rims[(S>0?2:0)+(J>0?1:0)]=Hub;
+                for(int K=0;K<4;K++) Part(Hub,Chrome,{0,0,0},{33,1.5,4},{K*45.,0,0});
                 Part(Root,Chrome,{Axle,S*91.,31},{13,13,2},{0,0,90},true);
             }
         }
@@ -192,6 +197,7 @@ void AKitsune::DressCity()
             Lamp->SetCastShadows(false);
             Lamp->SetLightColor(S>0?FLinearColor(1,.84f,.58f):FLinearColor(1,.012f,.002f));
             Lamp->SetIntensity(S>0?6.f:1.1f);
+            if(S<0) Car.RearGlow=Lamp;
             Lamp->SetAttenuationRadius(S>0?510:289);
             Lamp->SetMaxDrawDistance(4400);
             Lamp->RegisterComponent();
@@ -219,7 +225,16 @@ void AKitsune::UpdateStreet(float Dt)
         };
         YieldTo(Player);
         for(auto& Other:Traffic) if(&Car!=&Other && S==Other.Direction) YieldTo(Ring().Lane(Other.Distance,S));
+        const bool Slowing=Goal<Car.Velocity-1 || Goal<15;
+        if(Slowing!=Car.Braking)
+        {
+            Car.Braking=Slowing;
+            Car.RearGlow->SetIntensity(Slowing?9.f:1.1f);
+        }
         Car.Velocity=FMath::Min(Goal,Car.Velocity+Dt*425);
+        Car.Spin=FMath::Fmod(Car.Spin-FMath::RadiansToDegrees(Car.Velocity*Dt/31.5),360.);
+        if((Player-P).SizeSquared()<FMath::Square(3600.))
+            for(auto& Hub:Car.Rims) Hub->SetRelativeRotation(FRotator(Car.Spin,0,0));
         Car.Distance=Ring().Wrap(Car.Distance+S*Car.Velocity*Dt);
         Car.Model->SetActorLocationAndRotation(Ring().Lane(Car.Distance,S),F.Rotation());
     }
