@@ -19,7 +19,12 @@ def shape(p):
     end=max(0,min(1,(abs(x)-152)/40))
     corner=max(0,(abs(y)-36)/40)
     cut=(10 if x>0 else 6)*corner**2+max(0,(37-z)/27)**2*3
-    if x>0:cut+=max(0,(z-51)/20)**2*4
+    if x>0:
+        # Sweep the bumper around the wings and turn the bonnet down into the grille.
+        bow=3.5*(abs(y)/75)**2+4.5*corner**3
+        cut+=bow+max(0,(z-48)/22)**2*6.3
+        z-=end*end*(1.6+1.7*corner)*max(0,min(1,(z-46)/22))
+        if z<52:cut+=1.6*(1-cos((z-43)*.18))
     if z>96:return p
     return x-(1 if x>0 else -1)*cut*end**2,y,z
 def patch(name,us,vs,point,normal):
@@ -77,7 +82,14 @@ xs=sorted(set(range(-192,193,2))|{k+d for k in (-111,113) for d in (-38,-37,-36,
 def deck(x,t):
     z=belt(x)+2.4*(1-t*t)
     return x,(width(x)-corner(x)-8)*t,z
-patch(PAINT,xs,[mix(-1,1,t) for t in steps(40)],deck,(0,0,1))
+# Cut through the deck at the window sills. Preserve the hood and parcel shelf.
+for stations in ([x for x in xs if x<=-114],[x for x in xs if x>=62]):
+    patch(PAINT,stations,[mix(-1,1,t) for t in steps(40)],deck,(0,0,1))
+for s in (-1,1):
+    def sill(x,v):
+        t=mix(73/(width(x)-8),1,v)
+        return deck(x,s*t)
+    patch(PAINT,[x for x in xs if -114<=x<=62],steps(5),sill,(0,0,1))
 for side in (-1,1):
     def sidepoint(x,z):return x,side*wing(x,z),z
     patch(PAINT,xs,steps(27),lambda x,v:sidepoint(x,mix(lower(x),shoulder(x),v)),(0,side,0))
@@ -107,6 +119,7 @@ for side in (-1,1):
           lambda a,b:(41+7*cos(a)*cos(b),side*(99+11*sin(a)*cos(b)),90+5*sin(b)),
           lambda a,b:(cos(a)*cos(b),side*sin(a)*cos(b),sin(b)))
     box(GLASS,(35,side*99,90),(1,14,5))
+WINDOW="Windows"
 # Upper cabin, raked pillars and separately shaded side, rear and front glass.
 def pane(t,v):
     rear=mix(-130,-68,v)
@@ -118,17 +131,75 @@ for side in (-1,1):
     def flank(t,v):
         x,y,z=pane(t,v)
         return x,side*y,z
-    for a,b,mat in [(0,.135,PAINT),(.135,.16,TRIM),(.16,.432,GLASS),(.432,.467,TRIM),(.467,.97,GLASS),(.97,1,PAINT)]:
+    for a,b,mat in [(0,.135,PAINT),(.135,.16,TRIM),(.16,.432,WINDOW),(.432,.467,TRIM),(.467,.97,WINDOW),(.97,1,PAINT)]:
         patch(mat,[mix(a,b,t) for t in steps(18)],steps(18),flank,(0,side,0))
     for v in (0,.99):line(TRIM,[flank(t,v) for t in steps(34)],1.12)
     for t in (.14,.978):line(TRIM,[flank(t,v) for v in steps(14)],.76)
     def screen(t,v):
         x,y,z=pane(1 if side==1 else 0,v)
         return x+side*(1-t*t)*mix(6,2,v),t*y,z+(1-t*t)*(2+1.3*v)
-    patch(GLASS,[t*2-1 for t in steps(40)],steps(20),screen,(side,0,1))
+    patch(WINDOW,[t*2-1 for t in steps(40)],steps(20),screen,(side,0,1))
     for edge in (-1,1):line(PAINT,[screen(edge,t) for t in steps(18)],2.35)
     for v in (0,1):line(TRIM,[screen(t*2-1,v) for t in steps(32)],1.12)
 patch(PAINT,steps(30),[2*t-1 for t in steps(32)],lambda a,b:(mix(-68,14,a)+(2*a-1)*2*(1-b*b),61*b,129+2*sin(pi*a)+3.3*(1-b*b)),(0,0,1))
+# Exterior-visible cockpit. Coordinates match the right-hand driver's camera.
+PAD,SEAT,ACCENT="Dash","Buckets","Stitch"
+def cushion(mat,center,radii,tilt=0):
+    def point(a,b):
+        x,y,z=cos(a)*cos(b),sin(a)*cos(b),sin(b)
+        def rounded(t):return (-1 if t<0 else 1)*abs(t)**.57
+        return (center[0]+radii[0]*rounded(x)-tilt*rounded(z),
+                center[1]+radii[1]*rounded(y),center[2]+radii[2]*rounded(z))
+    patch(mat,[2*pi*t for t in steps(28)],[(t-.5)*3.13 for t in steps(18)],point,
+          lambda a,b:(cos(a)*cos(b),sin(a)*cos(b),sin(b)))
+# Dark inner shell prevents the single-sided roof and doors disappearing through glass.
+box(PAD,(-24,0,30),(180,149,6))
+box(PAD,(-25,0,128.4),(83,120,1.4))
+box(PAD,(-111,0,57),(8,145,55))
+box(PAD,(-101,0,82),(31,145,4))
+for side in (-1,1):
+    box(PAD,(-26,side*73,56),(179,5,52))
+    box(SEAT,(-18,side*70,68),(85,3,10))
+    line(PAD,[(12,side*63,126),(76,side*75,81)],2.5)
+    line(PAD,[(-67,side*62,127),(-125,side*75,85)],3)
+    line(PAD,[(-30,side*62,127),(-37,side*75,85)],2.5)
+    y=side*36
+    cushion(PAD,(-19,y,46),(28,25,8))
+    cushion(PAD,(-45,y,77),(6.5,24,31),6)
+    cushion(SEAT,(-39,y,79),(5,18,25),5)
+    for k in (-1,1):
+        cushion(SEAT,(-38,y+k*19,80),(9,6,24),6)
+        line(ACCENT,[(-28,y+k*16,60),(-32,y+k*16,84),(-38,y+k*16,98)],.39)
+        line(TRIM,[(-50,y+k*8,100),(-53,y+k*8,115)],1.25)
+    cushion(PAD,(-53,y,113),(6.8,16,10),1.7)
+    cushion(SEAT,(-47,y,113),(2,13.7,8),1.7)
+    line(ACCENT,[(-45,y-8,113),(-45,y+8,113)],.63)
+    # Rear speakers, deck and belts.
+    cushion(TRIM,(-101,y,84),(10,17,2.4))
+    line(PAD,[(-47,y+side*22,103),(-34,y+side*23,70)],2)
+    line(PAD,[(-29,side*65,121),(-29,side*73,80)],1.9)
+cushion(PAD,(47,0,72),(28,73,10))
+cushion(PAD,(26,36,81),(17,25,9))
+box(PAD,(8,0,51),(72,21,21))
+line(TRIM,[(7,0,58),(6,0,73)],1.7)
+cushion(SEAT,(6,0,75),(3.1,3.1,4))
+# Interior rear-view mirror and sun shields.
+line(TRIM,[(21,0,124),(20,0,115)],1.25)
+cushion(TRIM,(20,0,115),(2.5,13,4))
+for s in (-1,1):box(PAD,(10,s*34,125),(15,37,2))
+# Three-spoke steering wheel, driver on +Y.
+def rim(a,r=17.6):
+    return (-1+sin(a)*r*.32,36+cos(a)*r,90+sin(a)*r*.947)
+line(PAD,[rim(t*2*pi) for t in steps(64)],1.66)
+line(ACCENT,[rim(pi*.5-.05),rim(pi*.5+.05)],1.78)
+for a in (.12,pi-.12,pi*1.5):
+    line(TRIM,[rim(a,3),rim(a,17)],1.54)
+line(PAD,[(-1,36,90),(23,36,80)],5.2)
+cushion(PAD,(-2,36,90),(4,7,6))
+# Rear demister lines are fixed to the inside of the raked backlight.
+for v in (.2,.32,.44,.56,.68,.8):
+    x,y,z=pane(0,v)
+    line(TRIM,[(x-(1-t*t)*mix(6,2,v)+.22,t*y,z+(1-t*t)*(2+1.3*v)) for t in [mix(-.92,.92,q) for q in steps(20)]],.085)
 # Fascias carry the optics separately, leaving sharp cut lines around the bumpers.
 for side in (-1,1):
     x=192*side
@@ -139,8 +210,15 @@ for side in (-1,1):
         if abs(y)>w-8:z+=sqrt(max(0,64-(abs(y)-w+8)**2))-8
         return x,y,mix(12,z,v)
     patch(PAINT,[2*t-1 for t in steps(72)],steps(12),end,(side,0,0))
-    box(TRIM,(x,0,11),(10,2*w+1,4))
-    box(PAINT,(x,0,45),(6,2*w,9))
+    if side>0:
+        # Rounded splitter lip. Each point follows the same plan curvature as the fascia.
+        for z,r in ((11,2.2),(47,1.45)):
+            line(TRIM if z==11 else PAINT,[(195,mix(-w,w,t),z) for t in steps(48)],r)
+    else:
+        box(TRIM,(x,0,11),(10,2*w+1,4))
+    if side<0:box(PAINT,(x,0,45),(6,2*w,9))
+    else:
+        patch(PAINT,steps(56),steps(14),lambda t,v:(192+4*sin(v*pi),mix(-w,w,t),39+11*v),(1,0,0))
     box(TRIM,(x,0,50),(6,2*w-2,1.15))
     if side<0:continue
     box(TRIM,(x,0,30),(2,85,23))

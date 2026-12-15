@@ -8,7 +8,7 @@ raw=(Path(__file__).resolve().parent/"Saved/KitsuneII.glb").read_bytes()
 magic,version,length,n,kind=struct.unpack_from("<4sIII4s",raw)
 assert magic==b"glTF" and version==2 and length==len(raw) and kind==b"JSON"
 doc=json.loads(raw[20:20+n])
-assert {m["name"] for m in doc["meshes"]}=={"Coach","Glazing","Tyres","Rolling","Seals"}
+assert {m["name"] for m in doc["meshes"]}=={"Coach","Glazing","Tyres","Rolling","Seals","Dash","Buckets","Stitch","Windows"}
 
 def values(index,fmt):
     acc=doc["accessors"][index]
