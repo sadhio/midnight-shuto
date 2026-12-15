@@ -78,6 +78,17 @@ void Tokyo::Network::Build(UWorld* World) const
                 int Index=FCString::Atoi(*Tag.ToString().Right(2));
                 if(Index<15) Mats[Index]=It->GetStaticMeshComponent()->GetMaterial(0);
             }
+    auto Surface=[&](int Slot,const TCHAR* Name,int Fallback){
+        const FString Path=FString::Printf(TEXT("/Game/Shoto/Acabados/M_%s.M_%s"),Name,Name);
+        auto* Finish=LoadObject<UMaterialInterface>(nullptr,*Path);
+        Mats[Slot]=Finish?Finish:Mats[Fallback];
+    };
+    Surface(3,TEXT("Ame"),3);
+    Surface(7,TEXT("Mosaic"),6);
+    Surface(9,TEXT("Shutter"),0);
+    Surface(13,TEXT("Showcase"),2);
+    for(TActorIterator<AStaticMeshActor> It(World);It;++It)
+        if(It->ActorHasTag("RoadMat03")) It->GetStaticMeshComponent()->SetMaterial(0,Mats[3]);
     AActor* District=World->SpawnActor<AActor>();
     auto* Root=NewObject<USceneComponent>(District);
     District->SetRootComponent(Root);
@@ -86,7 +97,7 @@ void Tokyo::Network::Build(UWorld* World) const
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     UInstancedStaticMeshComponent* Groups[15]={};
     TArray<FTransform> Blocks[15];
-    for(int I:{0,1,2,3,4,5,6,8,10,11,12,14})
+    for(int I:{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14})
     {
         auto* G=NewObject<UInstancedStaticMeshComponent>(District);
         G->SetupAttachment(Root);
@@ -94,7 +105,7 @@ void Tokyo::Network::Build(UWorld* World) const
         G->SetStaticMesh(Cube);
         G->SetMaterial(0,Mats[I]);
         G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        G->SetCastShadow(I==0 || I==6);
+        G->SetCastShadow(I==0 || I==6 || I==7);
         Groups[I]=G;
         UE_LOG(LogTemp,Display,TEXT("TOKYO_MAT %d %s"),I,*GetNameSafe(Mats[I]));
     }
@@ -109,6 +120,7 @@ void Tokyo::Network::Build(UWorld* World) const
         L->SetIntensity(Power);
         L->SetAttenuationRadius(Radius);
         L->SetSourceRadius(47);
+        L->SetMaxDrawDistance(7200);
         L->SetCastShadows(false);
         L->RegisterComponent();
     };
@@ -178,6 +190,20 @@ void Tokyo::Network::Build(UWorld* World) const
                 Box(5,D,465*S,.65,Step+(Bend?45:1),9,.8);
                 Box(6,D,645*S,1,Step+(Bend?75:1),278,22);
                 Box(0,D,519*S,13,Step+(Bend?52:1),17,6);
+                if(!Bend && K%3==1)
+                {
+                    Box(0,D,490*S,.54,78,24,1);
+                    for(int Grate=-5;Grate<=5;Grate++)
+                        Box(6,D+Grate*6,490*S,1.2,2.6,22,1);
+                }
+                if(!Bend && K%6==3 && Gap(D)>1900)
+                {
+                    // Painted straight-ahead arrows point along the left-hand lane.
+                    Box(5,D,231*S,.74,163,13,.65);
+                    for(int Wing:{-1,1})
+                        Blocks[5].Emplace(FRotator(0,F.Rotation().Yaw+Wing*33.,0),
+                            At(D-50*S,231*S+Wing*S*19,.78),FVector(.78,.122,.007));
+                }
                 if(Bend)
                 {
                     Box(0,D,699*S,95,390,30,180);
@@ -221,7 +247,7 @@ void Tokyo::Network::Build(UWorld* World) const
                 if(Id==59){Floors=Rand.RandRange(2,4); Tint=1;}
                 if(Id>=OuterCount){Floors+=5; Tint=2;}
                 double Height=Floors*325+411;
-                Box(K%3?0:6,D,1390*S,Height/2,Width-30,1170,Height);
+                Box(K%3?7:6,D,1390*S,Height/2,Width-30,1170,Height);
                 Box(0,D,1210*S,Height+105,640,507,210);
                 Box(0,D,811*S,218,Width-35,42,428);
                 for(int Floor=0;Floor<Floors;++Floor)
@@ -258,11 +284,11 @@ void Tokyo::Network::Build(UWorld* World) const
                 for(int N=-5;N<=5;++N)
                 {
                     const bool Open=Style==1 || (Style==2?N<0:Style==3?N>1:Style==4?FMath::Abs(N)<4:false);
-                    Box(Open?Tint:0,D+N*141,778*S,162,132,13,199);
+                    Box(Open?13:9,D+N*141,778*S,162,132,13,199);
                     Box(0,D+N*141,765*S,116,138,13,9);
                     Box(0,D+N*141+69,764*S,162,8,29,231);
                     if(!Open)
-                        for(int H=55;H<272;H+=28) Box(6,D+N*141,769*S,H,134,6,4);
+                        for(int H=55;H<272;H+=56) Box(6,D+N*141,769*S,H,134,6,1.7);
                     else if(N%2==0) Box(0,D+N*141,762*S,84,138,19,50);
                 }
                 if(K%2==0)
@@ -299,8 +325,31 @@ void Tokyo::Network::Build(UWorld* World) const
                     }
                     Glow(At(D,624*S,204),FLinearColor(1,.045f,.009f),49,645);
                 }
-                for(int Z:{704,722,773}) Box(0,D,596*S,Z,Width+2,3,3);
+                // Three suspended cables with unequal sag between the poles.
+                for(int Wire=0;Wire<3;Wire++)
+                {
+                    const double Span=Width/8;
+                    auto Sag=[&](double T){return 713.+Wire*32-(28.+Wire*11)*4*T*(1-T);};
+                    for(int Piece=0;Piece<8;Piece++)
+                    {
+                        double A=Sag(Piece/8.),B=Sag((Piece+1)/8.);
+                        Blocks[0].Emplace(FRotator(FMath::RadiansToDegrees(FMath::Atan2(B-A,Span)),F.Rotation().Yaw,0),
+                            At(D-.54*Width+(Piece+.5)*Span,(566+Wire*17)*S,(A+B)*.5),
+                            FVector((FMath::Sqrt(Span*Span+(B-A)*(B-A))+1)/100,.027,.027));
+                    }
+                }
                 Box(0,D+Width*.46,596*S,408,13,13,816);
+                for(int Band=0;Band<4;Band++)
+                    Box(Band%2?0:4,D+Width*.46,596*S,59+Band*17,16,16,16);
+                for(int H:{708,775}) Box(0,D+Width*.46,593*S,H,13,116,7);
+                if(K%3==0)
+                {
+                    const double End=D-Width*.36;
+                    Box(0,End,691*S,401,28,162,104);
+                    for(int Direction:{-1,1})
+                        Graphic(Root,Style==4?TEXT("Ramen"):Style==0?TEXT("Parking"):TEXT("Shop"),
+                            At(End+Direction*15,691*S,399),F.Rotation().Yaw+(Direction<0?180:0),152,77);
+                }
                 Box(0,D+Width*.46,595*S,734,19,134,9);
                 Box(6,D+Width*.46,564*S,607,34,36,87);
                 Box(0,D-Width*.45,795*S,Height*.5,14,24,Height);
@@ -321,7 +370,7 @@ void Tokyo::Network::Build(UWorld* World) const
     FuelBox(0,0,-1520,268,6850,430,540);
     for(int X=-3120;X<=3120;X+=160)
     {
-        FuelBox(2,X,-1301,198,142,15,249);
+        FuelBox(13,X,-1301,198,142,15,249);
         FuelBox(0,X,-1290,205,147,8,9);
         FuelBox(0,X,-1285,96,147,11,53);
         if((X+3120)%480==0) FuelBox(4,X,-1278,166,63,4,69);
