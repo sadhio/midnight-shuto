@@ -4,6 +4,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -77,8 +78,15 @@ void AKitsune::DressCity()
         Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Piece->SetCastShadow(Mat!=White && Mat!=Red);
         Piece->RegisterComponent();
+        return Piece;
     };
     // Body origin is 54 cm above the road.
+    for(TActorIterator<AActor> It(GetWorld());It;++It)
+        if(It->ActorHasTag("KitsunePart") && It->FindComponentByClass<UTextRenderComponent>()) It->SetActorHiddenInGame(true);
+    Tokyo::Graphic(Body,TEXT("Kitsune"),{-200,0,11},180,35,17);
+    Part(Body,Black,{-195,0,21},{11,37,2});
+    Part(Body,Chrome,{-193,0,29},{4,14,2});
+    Part(Body,Red,{-151,0,41},{3,34,2.3});
     Part(Body,Black,{-186,0,-28},{17,162,9});
     for(int N=-3;N<=3;N++) Part(Body,Black,{-186,17.*N,-33},{20,2,8});
     for(int S:{-1,1})
@@ -86,6 +94,17 @@ void AKitsune::DressCity()
         Part(Body,Black,{0,S*96.,-36},{170,10,7});
         Part(Body,Chrome,{-191,S*63.,-25},{10,10,16},{90,0,0},true);
         Part(Body,Black,{-198,S*63.,-25},{8,8,4},{90,0,0},true);
+        Part(Body,Black,{-29,S*86.,23},{16,2,3});
+        Part(Body,Chrome,{-29,S*87.2,23.7},{12,1,1});
+        Part(Body,Black,{-14,S*71.,50},{4,3,42},{0,0,-S*29.});
+        Part(Body,Chrome,{-13,S*82.,32},{125,1.2,1.1});
+        Part(Body,Black,{-50,S*86.,-2},{1,2,45},{-9,0,0});
+        Part(Body,Black,{45,S*86.,-2},{.9,2,45},{6,0,0});
+        Part(Body,Glass,{32,S*97.,42},{14,10,9},{0,-S*12.,0});
+        Part(Body,Chrome,{25,S*97.,42},{1,9,6},{0,-S*12.,0});
+        Part(Body,Amber,{75,S*97.,5},{8,2,3});
+        Part(Body,Black,{0,S*91.,-25},{166,5,3});
+        for(int N=0;N<3;N++) Part(Body,Black,{56.+N*4,S*89.,-6},{1.7,2,17},{-15,0,0});
     }
     Drops=NewObject<UInstancedStaticMeshComponent>(this);
     Drops->SetStaticMesh(Cube);
@@ -115,39 +134,55 @@ void AKitsune::DressCity()
         Model->SetRootComponent(Root);
         Root->RegisterComponent();
         bool Van=I%3==1,Taxi=I%3==0;
-        auto* Color=Finish(Paint[I%5]);
-        const double L=Van?166:205,Roof=Van?169:137;
-        Part(Root,Color,{0,0,61},{2*L,164,60});
-        Part(Root,Glass,{-15,0,(90+Roof)/2},{Van?275.:218.,149,Roof-90});
-        Part(Root,Color,{-18,0,Roof},{Van?281.:208.,154,8});
-        if(!Van)
+        auto* Color=Finish(Taxi?(I%2?FLinearColor(.5f,.27f,.018f):FLinearColor(.012f,.088f,.063f)):Paint[I%5]);
+        const double L=Van?166:205,Roof=Van?178:Taxi?141:130;
+        const TCHAR* Type=Van?TEXT("Kei"):Taxi?TEXT("Taxi"):TEXT("Saloon");
+        auto Shell=[&](const TCHAR* Section,UMaterialInterface* FinishMat)
         {
-            Part(Root,Glass,{110,0,114},{70,147,6},{-43,0,0});
-            Part(Root,Glass,{-145,0,114},{63,146,6},{49,0,0});
-        }
+            const FString Name=FString(Type)+Section;
+            auto* ModelMesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Shoto/Traffic/Fleet/StaticMeshes/%s.%s"),*Name,*Name));
+            auto* Surface=Part(Root,FinishMat,{0,0,0},{100,100,100});
+            Surface->SetStaticMesh(ModelMesh);
+        };
+        Shell(TEXT("Body"),Color);
+        Shell(TEXT("Glass"),Glass);
+        Shell(TEXT("Trim"),Black);
         Part(Root,Black,{L,0,76},{5,61,21});
         for(int N=0;N<3;++N) Part(Root,Chrome,{L+3,0,70.+N*6},{2,58,1});
         for(int S:{-1,1})
         {
             Part(Root,Black,{S*L,0,41},{12,170,16});
-            Part(Root,Taxi?Amber:Chrome,{S*(L+2),0,55},{6,38,15});
-            Part(Root,White,{L,S*54.,76},{7,39,14});
-            Part(Root,Red,{-L,S*54.,74},{7,46,15});
-            Part(Root,Black,{51,S*85.,96},{17,18,9});
-            Part(Root,Taxi?Amber:Black,{0,S*82.,76},{2*L,3,5});
+            Part(Root,Black,{S*(L+3),0,54},{7,36,19});
+            Tokyo::Graphic(Root,Type,{S*(L+7),0,54},S>0?0:180,33,16);
+            Part(Root,Black,{L-2,S*53.,72},{9,45,17});
+            Part(Root,White,{L+2,S*51.,72},{4,34,11});
+            Part(Root,Amber,{L,S*72.,72},{6,7,11});
+            Part(Root,Black,{-L+1,S*52.,72},{9,49,19});
+            Part(Root,Red,{-L-4,S*51.,72},{3,39,12});
+            Part(Root,Amber,{-L-4,S*72.,72},{3,6,12});
+            Part(Root,Chrome,{-L-4,S*51.,72},{4,39,1.6});
+            Part(Root,Black,{Taxi?144.:68.,S*82.,Taxi?96.:103.},{5,11,17});
+            Part(Root,Color,{Taxi?144.:68.,S*88.,Taxi?102.:109.},{12,17,10});
+            Part(Root,Taxi?Amber:Black,{0,S*83.,67},{2*L-26,2,Taxi?6.:2.});
+            for(double X:{-104.,-19.,81.})
+                Part(Root,Black,{X,S*83.,60},{1,1.4,41});
+            for(double X:{-84.,3.}) Part(Root,Chrome,{X,S*83.,74},{13,1.8,2.8});
+            if(Van) Part(Root,Black,{-67,S*80.,132},{5,5,73});
             for(int J:{-1,1})
             {
                 const double Axle=J*(L-64);
-                Part(Root,Black,{Axle,S*77.,31},{62,62,18},{0,0,90},true);
-                Part(Root,Chrome,{Axle,S*87.,31},{34,34,3},{0,0,90},true);
-                Part(Root,Color,{-15+J*(Van?135.:104.),S*73.,(90+Roof)/2},{9,7,Roof-87});
+                Part(Root,Black,{Axle,S*77.,31},{63,63,21},{0,0,90},true);
+                Part(Root,Chrome,{Axle,S*88.,31},{38,38,2},{0,0,90},true);
+                Part(Root,Black,{Axle,S*89.,31},{32,32,1},{0,0,90},true);
+                for(int K=0;K<4;K++) Part(Root,Chrome,{Axle,S*90.,31},{33,1.5,4},{K*45.,0,0});
+                Part(Root,Chrome,{Axle,S*91.,31},{13,13,2},{0,0,90},true);
             }
-            Part(Root,Black,{-15,S*74.,(90+Roof)/2},{8,6,Roof-90});
         }
         if(Taxi)
         {
             Part(Root,Black,{-12,0,143},{27,61,5});
-            Part(Root,White,{-12,0,154},{22,54,17});
+            Part(Root,White,{-17,0,157},{25,48,14});
+            Part(Root,Red,{0,0,154},{5,20,6});
         }
         for(int S:{-1,1})
         {

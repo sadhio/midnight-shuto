@@ -5,6 +5,24 @@
 #include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
 
+void Tokyo::Graphic(USceneComponent* Parent,const TCHAR* Name,FVector P,double Yaw,double Width,double Height)
+{
+    const FString Path=FString::Printf(TEXT("/Game/Shoto/Signs/M_%s.M_%s"),Name,Name);
+    auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Path);
+    if(!Mat) return;
+    auto* Face=NewObject<UStaticMeshComponent>(Parent->GetOwner());
+    Face->SetupAttachment(Parent);
+    Face->SetMobility(Parent->Mobility);
+    Face->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Plane.Plane")));
+    Face->SetMaterial(0,Mat);
+    Face->SetCastShadow(false);
+    Face->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    const FVector F=FRotator(0,Yaw,0).Vector();
+    Face->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromXY(FVector(F.Y,-F.X,0),-FVector::UpVector).ToQuat(),
+        P,FVector(Width/100,Height/100,1)));
+    Face->RegisterComponent();
+}
+
 const Tokyo::Network& Tokyo::City()
 {
     static const Network Layout;
@@ -105,6 +123,11 @@ void Tokyo::Network::Build(UWorld* World) const
         Label->RegisterComponent();
     };
     Blocks[0].Emplace(FRotator::ZeroRotator,FVector(18000,0,-70),FVector(1200,1100,1));
+    // Approach sign above the tunnel exit, with its supports outside the carriageway.
+    Blocks[0].Emplace(FRotator::ZeroRotator,FVector(0,-10500,616),FVector(13,.18,.22));
+    for(int S:{-1,1}) Blocks[6].Emplace(FRotator::ZeroRotator,FVector(630*S,-10500,308),FVector(.21,.21,6.16));
+    Blocks[0].Emplace(FRotator::ZeroRotator,FVector(-169,-10500,531),FVector(7.2,.2,1.62));
+    Graphic(Root,TEXT("Route"),{-169,-10488,531},90,701,151);
     // A second row of towers behind the street fronts, visible through junctions.
     for(int X=-12000;X<=48000;X+=3200)
     for(int Y=-30000;Y<=30000;Y+=3300)
@@ -205,8 +228,17 @@ void Tokyo::Network::Build(UWorld* World) const
                 {
                     double Z=580+Floor*325;
                     Box(0,D,792*S,Z-108,Width-18,62,24);
+                    if(Id!=40 && (K+Id)%3==1)
+                    {
+                        Box(6,D,740*S,Z-100,Width-62,149,19);
+                        for(int H:{-55,-13}) Box(0,D,669*S,Z+H,Width-66,6,5);
+                        for(int Post=-8;Post<=8;Post++) Box(0,D+Post*98,669*S,Z-55,4,5,91);
+                        Box(6,D+471,717*S,Z-61,103,51,63);
+                        for(int V=-2;V<=2;V++) Box(0,D+471,690*S,Z-61+V*9,87,3,4);
+                    }
                     for(int N=-3;N<=3;++N)
                     {
+                        Box(0,D+N*199,799*S,Z,161,17,146);
                         if(Rand.FRand()>.38f) continue;
                         Box(Tint,D+N*199,798*S,Z,139,18,106);
                         Box(0,D+N*199,784*S,Z,6,13,111);
@@ -238,8 +270,9 @@ void Tokyo::Network::Build(UWorld* World) const
                     Box(8,D,689*S,302,818,12,8);
                     Glow(At(D,642*S,234),Tint==1?FLinearColor(1,.24f,.09f):FLinearColor(.11f,.58f,1),41,785);
                     Box(0,D,763*S,425,846,39,137);
-                    const TCHAR* Names[]={TEXT("KISSA   24"),TEXT("SHOTO   MOTOR"),TEXT("NAMI   FM   80.6"),TEXT("KARAOKE"),TEXT("TSUKI   HOTEL")};
-                    Sign(At(D,737*S,425),F.Rotation().Yaw-S*90,Id==40?TEXT("DOCK  09"):Id==59?TEXT("SUMIRE   KISSA"):Names[Rand.RandRange(0,4)],62);
+                    const TCHAR* Names[]={TEXT("Shop"),TEXT("Garage"),TEXT("Parking"),TEXT("Karaoke"),TEXT("Ramen")};
+                    Tokyo::Graphic(Root,Id==40?TEXT("Port"):Id==59?TEXT("Diner"):Names[Rand.RandRange(0,4)],
+                        At(D,741*S,425),F.Rotation().Yaw-S*90,791,132);
                     Box(0,D+693,674*S,540,49,143,498);
                     Box(10+((K+Id+(S>0?1:0))%3),D+693,674*S,540,52,122,486);
                 }
@@ -268,6 +301,15 @@ void Tokyo::Network::Build(UWorld* World) const
                 }
                 for(int Z:{704,722,773}) Box(0,D,596*S,Z,Width+2,3,3);
                 Box(0,D+Width*.46,596*S,408,13,13,816);
+                Box(0,D+Width*.46,595*S,734,19,134,9);
+                Box(6,D+Width*.46,564*S,607,34,36,87);
+                Box(0,D-Width*.45,795*S,Height*.5,14,24,Height);
+                if(K%3==1)
+                {
+                    Box(0,D-531,S*521,69,8,9,128);
+                    Box(0,D-108,S*521,69,8,9,128);
+                    for(int Z:{69,114}) Box(0,D-319,S*521,Z,434,8,6);
+                }
             }
         }
     }
@@ -292,7 +334,7 @@ void Tokyo::Network::Build(UWorld* World) const
     FuelBox(14,0,-377,610,2640,1530,30);
     FuelBox(8,0,-377,554,2630,1525,9);
     FuelBox(0,0,396,593,839,29,113);
-    Sign(Pump+FVector(0,414,595),90,TEXT("HIKARI   /   OIL"),67);
+    Tokyo::Graphic(Root,TEXT("Gas"),Pump+FVector(0,414,595),90,806,110);
     for(int S:{-1,1})
     {
         FuelBox(0,S*1327,-377,592,25,805,101);
