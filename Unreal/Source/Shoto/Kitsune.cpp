@@ -551,17 +551,24 @@ void AKitsune::Tick(float Dt)
         {
             const TCHAR* Names[]={TEXT("Indigo"),TEXT("Perla"),TEXT("Ciruela"),TEXT("Jade"),TEXT("Titanio")};
             const bool Stopped=FMath::Abs(Speed)<1;
+            if(Stopped && (Press(EKeys::I) || (JobsTest && TestTime>=41.6f && TestTime-Dt<41.6f)))
+            {
+                SetView(5);
+                Arm->TargetArmLength=231;
+                Arm->SetRelativeLocation({0,0,96});
+                Arm->SetRelativeRotation(FRotator(-10,-139,0));
+            }
             if(Stopped && (View==3||View==5))
             {
                 float DX=0,DY=0;
                 if(Down(EKeys::RightMouseButton)) PC->GetInputMouseDelta(DX,DY);
                 const float Orbit=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX)*Dt*82;
                 const float Tilt=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY)*Dt*36;
-                const float Demo=JobsTest && TestTime>35.3f ? Dt*45:0;
+                const float Demo=JobsTest && TestTime>35.3f && TestTime<41.6f ? Dt*45:0;
                 const FRotator Aim=Arm->GetRelativeRotation();
                 Arm->SetRelativeRotation(FRotator(FMath::Clamp(Aim.Pitch+DY*.18+Tilt,-27.,4.),Aim.Yaw+DX*.25+Orbit+Demo,Aim.Roll));
                 const int Zoom=int(Press(EKeys::MouseScrollDown))-int(Press(EKeys::MouseScrollUp));
-                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,354.f,520.f);
+                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,229.f,520.f);
             }
             const int Sample=TestTime<31?0:TestTime<35.3f?1:TestTime<37.3f?2:TestTime<39.3f?3:4;
             if((Press(EKeys::U) || (JobsTest && Job.FinishIndex<Sample)) && Stopped)

@@ -100,13 +100,32 @@ void AKitsune::DressCity()
         auto* Shape=LoadObject<UStaticMesh>(nullptr,*Path);
         if(!Shape || !Mat){UE_LOG(LogTemp,Error,TEXT("K2_MISSING %s"),Name);return;}
         auto* PanelMesh=Part(Parent,Mat,P,{100,100,100});
+        const FString Section(Name);
+        PanelMesh->bDisallowNanite=Section==TEXT("Windows") || Section==TEXT("Dash") ||
+            Section==TEXT("Buckets") || Section==TEXT("Stitch");
         PanelMesh->SetStaticMesh(Shape);
+        if(FCString::Strcmp(Name,TEXT("Windows"))==0)
+        {
+            PanelMesh->SetCastShadow(false);
+            PanelMesh->SetAffectDistanceFieldLighting(false);
+        }
         UE_LOG(LogTemp,Display,TEXT("K2_PANEL %s %s"),Name,*Shape->GetBoundingBox().GetSize().ToString());
     };
     Panel(Body,TEXT("Coach"),Lacquer,{0,0,-54});
     Panel(Body,TEXT("Glazing"),LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_K2Glass.M_K2Glass")),{0,0,-54});
     Panel(Body,TEXT("Seals"),LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_K2Trim.M_K2Trim")),{0,0,-54});
     Panel(Body,TEXT("Tyres"),Rubber,{0,0,-54});
+    auto Upholstery=[&](FLinearColor C,float Glow){
+        auto* Fabric=UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Cabina.M_Cabina")),this);
+        Fabric->SetVectorParameterValue(TEXT("Tono"),C);
+        Fabric->SetVectorParameterValue(TEXT("Luz"),C*Glow);
+        Fabric->SetScalarParameterValue(TEXT("Grano"),.73f);
+        return Fabric;
+    };
+    Panel(Body,TEXT("Dash"),Upholstery({.026f,.032f,.043f},.31f),{0,0,-54});
+    Panel(Body,TEXT("Buckets"),Upholstery({.17f,.046f,.037f},.36f),{0,0,-54});
+    Panel(Body,TEXT("Stitch"),Upholstery({.65f,.36f,.14f},.65f),{0,0,-54});
+    Panel(Body,TEXT("Windows"),LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_K2Windows.M_K2Windows")),{0,0,-54});
     auto* TireMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Shoto/K2/KitsuneII/StaticMeshes/Rolling.Rolling"));
     auto* Oval=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     auto* Ruby=Finish({.155f,.003f,.005f});
@@ -160,8 +179,8 @@ void AKitsune::DressCity()
     Projectors->SetVectorParameterValue(TEXT("Tono"),FLinearColor(.11f,.12f,.14f));
     Projectors->SetVectorParameterValue(TEXT("Luz"),FLinearColor(9.f,7.9f,5.8f));
     Projectors->SetScalarParameterValue(TEXT("Grano"),.11f);
-    Part(Body,Black,{195,46,-20},{4,35,17});
-    Tokyo::Graphic(Body,TEXT("Kitsune"),{197.3,46,-20},0,33,16);
+    Part(Body,Black,{192,46,-20},{4,35,17},{0,12,0});
+    Tokyo::Graphic(Body,TEXT("Kitsune"),{194.3,46.5,-20},12,33,16);
     Part(Body,Black,{-196,0,-20},{5,37,18});
     Tokyo::Graphic(Body,TEXT("Kitsune"),{-198.7,0,-20},180,34,16);
     Part(Body,Chrome,{-195,0,20},{2,9,2});
@@ -173,8 +192,8 @@ void AKitsune::DressCity()
         // Aim the projector barrels along the taper of the nose.
         for(int Unit=0;Unit<2;Unit++)
         {
-            FVector Center(Unit?189.2:193.6,S*(Unit?62.:44.),6);
-            FRotator Aim(0,S*(Unit?18.:6.),0);
+            FVector Center(Unit?184.9:191.4,S*(Unit?62.:44.),5.6);
+            FRotator Aim(0,S*(Unit?28.:11.),0);
             auto Optic=[&](UMaterialInterface* M,double Offset,double Size,double Depth){
                 Part(Body,M,Center+Aim.Vector()*Offset,{Size,Size,Depth},{90,Aim.Yaw,0},true);
             };
@@ -183,9 +202,9 @@ void AKitsune::DressCity()
             Optic(Glass,3.2,7.2,.7);
             Optic(Unit?Chrome:Projectors.Get(),3.7,Unit?4.8:5.7,.5);
         }
-        Part(Body,Amber,{186.5,S*70.,6},{3,6,6},{0,S*24.,0});
+        Part(Body,Amber,{179.3,S*70.,5.4},{3,6,6},{0,S*37.,0});
         for(int Slot=0;Slot<3;Slot++)
-            Part(Body,Graphite,{192,S*56.,-29.+Slot*4.5},{2.5,16,1.1},{0,S*14.,0});
+            Part(Body,Graphite,{187.3,S*56.,-29.+Slot*4.5},{2.5,16,1.1},{0,S*23.,0});
         Part(Body,Black,{0,S*87.,-41},{170,10,7});
         Part(Body,Graphite,{-194,S*60.,-31},{11,11,14},{90,0,0},true);
         Part(Body,Alloy,{-200.5,S*60.,-31},{11.2,11.2,1.4},{90,0,0},true);
