@@ -398,7 +398,7 @@ void AKitsune::DriverTick(float Dt)
     {
         LeverStart=Shifter->GetRelativeRotation().RotateVector({0,0,14.6});
         LeverEnd=Gear==0?FVector(0,0,14.6):FVector(Gear>0 && Gear%2?2.9:-2.9,
-            Gear<0?2.7:Gear<3?-2.7:0.,14.1);
+            Gear<0||Gear==5?2.7:Gear<3?-2.7:0.,14.1);
         ShiftClock=DisplayedGear<-1?1:0;
     }
     ShiftClock=FMath::Min(1.f,ShiftClock+Dt/.67f);

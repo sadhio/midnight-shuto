@@ -31,6 +31,9 @@ public:
     void Tick(float DeltaSeconds) override;
     float Speed = 0, Steering = 0, RPM = 900;
     int32 Gear = 0;
+    bool Manual=false, Stalled=false;
+    float Clutch=0;
+    FString ShiftHint;
     bool bHUD = true, bBraking = false, bTokyo=false;
     FString Prompt;
     float Fuel=31, Added=0;
@@ -38,6 +41,13 @@ public:
     bool InCabin() const {return View==4;}
     int WiperMode=1;
 private:
+    bool Pedal=false, ManualTest=false;
+    float HintTime=0, StallTime=0;
+    void Hint(const TCHAR* Message);
+    void ToggleBox();
+    void SelectGear(int32 Next);
+    void ManualDrive(float Dt,float Gas,bool Brake);
+    void TestManual(float Dt,float& Gas,bool& Brake);
     UPROPERTY() TObjectPtr<USceneComponent> Cabin;
     UPROPERTY() TObjectPtr<USceneComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<USceneComponent> Shifter;
