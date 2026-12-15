@@ -173,7 +173,7 @@ void AKitsune::MixEngine(float Load)
 
 void AKitsune::Drive(float Dt,float Throttle,float Turn,bool Handbrake)
 {
-    if(bTokyo && Fuel<=0) Throttle=0;
+    if(bTokyo && Fuel<=0 && (!Manual || Throttle>0)) Throttle=0;
     Steering=FMath::FInterpTo(Steering,Turn,Dt,9.f);
     bBraking=Handbrake || Throttle*Speed<0;
     float Target=Throttle>0? 2450*Throttle : 680*Throttle;
@@ -479,6 +479,9 @@ void AKitsune::Tick(float Dt)
         if(Prev<5 && TestTime>=5) WiperMode=0;
         if(Prev<6 && TestTime>=6) SetView(0);
         if(Prev<7 && TestTime>=7) SetView(4);
+        if(TestTime>7) Turn=1;
+        if(Prev<8.3f && TestTime>=8.3f)
+            UE_LOG(LogTemp,Display,TEXT("GRIP_LOCK wheel=%.0f left=%.2f right=%.2f"),WheelTurn,GripLift[0],GripLift[1]);
         for(float Mark:{.85f,1.60f,1.9f,3.3f,5.8f,6.8f,7.8f}) if(Prev<Mark && TestTime>=Mark)
         {
             UE_LOG(LogTemp,Display,TEXT("CABIN_SAMPLE %.2f view=%d kmh=%.1f rpm=%.0f wheel=%.1f sweep=%.2f"),Mark,View,Speed*.036f,RPM,WheelTurn,LastSweep);

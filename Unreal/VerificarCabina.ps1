@@ -11,7 +11,8 @@ foreach ($sample in @('CABIN_READY dials=4 wipers=2','CABIN_SAMPLE 0\.85 view=4 
     'CABIN_SAMPLE 1\.90 view=4 kmh=[1-9]',
     'CABIN_SAMPLE 3\.30 view=4 .*sweep=(0\.[1-9]|1\.)',
     'CABIN_SAMPLE 5\.80 view=4 .*sweep=0\.0[2-9]',
-    'CABIN_SAMPLE 6\.80 view=0','CABIN_SAMPLE 7\.80 view=4 .*sweep=0\.02')) {
+    'CABIN_SAMPLE 6\.80 view=0','CABIN_SAMPLE 7\.80 view=4 .*sweep=0\.02',
+    'GRIP_LOCK wheel=14[7-8] left=0\.0[0-2] right=0\.0[0-2]')) {
     if ($log -notmatch $sample) { throw "Falta la muestra $sample" }
 }
 $samples=[regex]::Matches($log,'RAIN_AUDIO sec=\d+ rms=([0-9.]+)')

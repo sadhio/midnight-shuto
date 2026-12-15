@@ -153,6 +153,12 @@ void AKitsune::MakeCabin()
     Piece(Radio,Ink,{-3,0,-3},{1,23,11});
     Piece(Radio,Pad,{-3.65,0,-1},{.5,14,3.5});
     Text(Radio,{-4.1,0,-1},TEXT("FM   80.6"),2.1f,FColor(102,255,220));
+    Piece(Radio,Trim,{-3.8,0,-10.4},{1,22,3.4});
+    Piece(Radio,Ink,{-4.4,0,-10.4},{.8,17,.96});
+    Piece(Radio,Ice,{-4.4,9.7,-10.4},{.6,1.15,.34});
+    Text(Radio,{-4.1,0,2.95},TEXT("DOLBY   /   STEREO"),.64f,FColor(191,204,215));
+    for(int J=0;J<15;++J)
+        Piece(Radio,J==8?Amber:Ice,{-4.1,-6.1+.86*J,.29},{.1,.12,J%3?.18:.31});
     for(int I=0;I<6;++I)
     {
         Piece(Radio,Trim,{-3.9,I*3.45-8.6,-6},{1,3,1.9});
@@ -198,6 +204,15 @@ void AKitsune::MakeCabin()
         Piece(Needle,Trim,{-.19,0,0},{1.35,1.35,.31},{90,0,0},Cylinder);
     }
     ShiftIndicator=Text(Cluster,{-2,0,4.2},TEXT("N"),2.5f,FColor(86,255,177));
+    ShiftLamp=Text(Cluster,{-2,0,6.9},TEXT(""),1.1f,FColor(255,84,22));
+    for(double S:{-1.,1.})
+    {
+        Line(Cluster,Pad,{-3,20*S,8.6},{-3,21*S,5.5},1.42);
+        Line(Cabin,Ink,{79,25*S,-19.7},{79,40*S,-19.7},.75);
+    }
+    // Stitching around the instrument hood.
+    for(int J=-23;J<24;++J)
+        Line(Cluster,Piping,{-3.86,J*.82,8.45},{-3.86,J*.82+.44,8.45},.075);
     // Steering column, stitched rim and drilled three-spoke hub.
     auto* Column=Pivot(Cabin,{35,0,-24.7},{-19,0,0});
     SteeringWheel=Pivot(Column,{0,0,0});
@@ -242,6 +257,8 @@ void AKitsune::MakeCabin()
     Piece(Cap,Alloy,{-.24,0,0},{.07,1.83,.08});
 
     // Local X reaches through the rim. Each wrist follows its own grip point.
+    auto* Shell=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Shoto/Interior/Palm/StaticMeshes/Palm.Palm"));
+    auto* Suede=Finish({.055f,.051f,.046f},{.026f,.022f,.019f},.78f,103);
     for(int S:{-1,1})
     {
         auto* Palm=Pivot(Cabin,{0,0,0});
@@ -252,32 +269,43 @@ void AKitsune::MakeCabin()
         Piece(Sleeve,Denim,{0,0,.78},{8.4,8.4,.45},{0,0,0},Cylinder);
         Piece(Sleeve,Pad,{0,0,.94},{8.6,8.6,.13},{0,0,0},Cylinder);
         Piece(Sleeve,Piping,{0,0,.90},{8.73,8.73,.012},{0,0,0},Cylinder);
-        Piece(Palm,Pad,{-5,S*2.65,-3.7},{8.4,6.7,7.3},{33,0,0},Sphere);
-        Piece(Palm,Hide,{-2.9,S*2.16,-.7},{6.8,5.75,10.2},{21,0,0},Sphere);
-        Piece(Palm,Pad,{-4.25,S*3.52,-1.1},{4.4,4.4,8.9},{22,0,0},Sphere);
-        Piece(Palm,Hide,{-5.95,S*3.6,-1.7},{1.14,3.5,6.55},{19,0,0},Sphere);
+        auto* GloveSurface=Instances(Palm,Hide,Shell);
+        GloveSurface->SetRelativeScale3D({1,double(S),1});
+        GloveSurface->AddInstance(FTransform::Identity);
+        Piece(Palm,Pad,{-8.35,S*2.87,-4.36},{6.37,7.36,2.36},{48,0,0},Cylinder);
+        Piece(Palm,Piping,{-7.84,S*2.87,-3.90},{6.46,7.4,.22},{48,0,0},Cylinder);
+        Piece(Palm,Suede,{-5.91,S*2.28,-.09},{1.76,4.45,5.63},{39,0,0},Sphere);
         for(int J=-1;J<=1;J++)
-            Line(Palm,Ink,{-6.08,S*(3.6+J*.91),-.9},{-5.27,S*(3.6+J*.91),1.75},.25);
+        {
+            Line(Palm,Pad,{-7.51,S*(2.62+J*.82),-1.43},{-5.52,S*(2.62+J*.82),1.12},.25);
+            Piece(Palm,Ink,{-5.45,S*(2.62+J*.82),1.21},{.44,.42,.48},{0,0,0},Sphere);
+        }
         for(int J=0;J<4;J++)
         {
-            double Z=3.12-1.93*J;
-            double T=J==3?.84:1;
+            double Z=3.03-1.92*J;
+            constexpr double Lengths[]={.96,1.04,1.,.82};
+            double T=Lengths[J];
             auto* Knuckle=Pivot(Palm,{-.8,S*2.95,Z});
             Fingers.Add(Knuckle);
-            Piece(Knuckle,Hide,{.3,0,0},{4.9*T,2.56,2.02*T},{0,-S*9.,0},Sphere);
-            Line(Knuckle,Pad,{1.49,0,0},{3.48*T,-S*1.83,0},1.79*T);
-            Piece(Knuckle,Hide,{3.38*T,-S*2.52,0},{2.14*T,3.14,1.83*T},{0,S*13.,0},Sphere);
-            Line(Knuckle,Ink,{3.29*T,-S*3.35,0},{1.84*T,-S*4.56,0},1.6*T);
-            Piece(Knuckle,Trim,{-1.35,S*.83,0},{1.84,1.34,1.49*T},{0,0,0},Sphere);
+            Piece(Knuckle,Hide,{.4,0,0},{4.2*T,2.13,1.89*T},{0,-S*9.,0},Sphere);
+            auto* Tip=Pivot(Knuckle,{1.65*T,-S*.27,0});
+            Fingertips.Add(Tip);
+            Line(Tip,Suede,{0,0,0},{1.83*T,-S*1.66,0},1.74*T);
+            Piece(Tip,Hide,{1.72*T,-S*2.18,0},{1.98*T,3.14,1.76*T},{0,S*13.,0},Sphere);
+            Piece(Tip,Pad,{.96*T,-S*3.84,0},{3.03*T,1.71,1.59*T},{0,S*39.,0},Sphere);
+            Piece(Knuckle,Pad,{-1.23,S*1.02,0},{2.03,1.34,1.48*T},{0,0,0},Sphere);
+            Piece(Knuckle,Ink,{.25,S*.94,0},{.18,.18,1.39*T},{0,0,0},Cylinder);
         }
         // Opposed thumbs cover the inner seam of the wheel.
-        Piece(Palm,Hide,{-3.65,-S*.97,.15},{3.42,4.28,6.25},{5,0,S*21.},Sphere);
-        Piece(Palm,Hide,{-2.06,-S*2.45,2.7},{5.1,2.77,2.97},{28,-S*7.,0},Sphere);
-        Piece(Palm,Pad,{-.64,-S*2.41,3.55},{2.77,2.57,2.24},{0,0,0},Sphere);
-        Line(Palm,Piping,{-6.8,S*2.2,-4.45},{-6.45,S*4.95,-3.85},.28);
+        auto* Thumb=Pivot(Palm,{-4.4,-S*.32,-1.15});
+        Thumbs.Add(Thumb);
+        Piece(Thumb,Hide,{.58,-S*.63,1.45},{3.62,3.33,5.57},{-16,0,-S*22.},Sphere);
+        Piece(Thumb,Suede,{2.09,-S*1.87,3.63},{5.21,2.56,2.49},{31,-S*9.,0},Sphere);
+        Piece(Thumb,Pad,{3.87,-S*2.11,4.58},{2.75,2.4,2.15},{23,0,0},Sphere);
+        Line(Thumb,Trim,{1.26,-S*2.83,3.53},{3.64,-S*3.08,4.89},.13);
         for(int J=0;J<8;J++)
-            Line(Palm,Alloy,{-6.34+.16*J,S*2.47,-2.9+.57*J},{-6.24+.16*J,S*2.47,-2.6+.57*J},.084);
-        Piece(Palm,Piping,{-6.58,S*3.9,-2.3},{.25,2.72,.72},{18,0,0});
+            Line(Palm,Alloy,{-7.29+.31*J,S*1.31,-1.45+.36*J},{-7.15+.31*J,S*1.31,-1.26+.36*J},.069);
+        Piece(Palm,Piping,{-7.05,S*2.56,-.78},{.2,2.38,.42},{39,0,0});
     }
     Piece(Cabin,Ink,{60,31,-26},{4,15,11});
     for(int I=0;I<6;I++) Piece(Cabin,Trim,{57.95,31,-29.6+I*1.42},{.8,13,.64});
@@ -396,35 +424,55 @@ void AKitsune::DriverTick(float Dt)
 {
     if(DisplayedGear!=Gear)
     {
+        ReachStart=CurrentReach;
         LeverStart=Shifter->GetRelativeRotation().RotateVector({0,0,14.6});
         LeverEnd=Gear==0?FVector(0,0,14.6):FVector(Gear>0 && Gear%2?2.9:-2.9,
             Gear<0||Gear==5?2.7:Gear<3?-2.7:0.,14.1);
         ShiftClock=DisplayedGear<-1?1:0;
     }
-    ShiftClock=FMath::Min(1.f,ShiftClock+Dt/.67f);
+    ShiftClock=FMath::Min(1.f,ShiftClock+Dt/(Manual?.56f:.67f));
     const double T=ShiftClock;
-    const double Reach=FMath::SmoothStep(0.,.32,T)-FMath::SmoothStep(.63,1.,T);
-    const double Open=FMath::Sin(Reach*PI);
-    const FVector Neutral(0,0,14.6);
-    const FVector Stick=FMath::Lerp(FMath::Lerp(LeverStart,Neutral,FMath::SmoothStep(.32,.48,T)),
-        LeverEnd,FMath::SmoothStep(.48,.63,T));
-    Shifter->SetRelativeRotation(FRotationMatrix::MakeFromZ(Stick).Rotator());
+    CurrentReach=FMath::Lerp(ReachStart,1.f,FMath::SmoothStep(0.f,.31f,ShiftClock))*(1-FMath::SmoothStep(.64f,1.f,ShiftClock));
+    // Traverse the H gate laterally only once the lever is in neutral.
+    const FVector GateIn(0,LeverStart.Y,14.4),GateOut(0,LeverEnd.Y,14.4);
+    FVector Stick=FMath::Lerp(LeverStart,GateIn,FMath::SmoothStep(.30,.425,T));
+    Stick=FMath::Lerp(Stick,GateOut,FMath::SmoothStep(.425,.535,T));
+    Stick=FMath::Lerp(Stick,LeverEnd,FMath::SmoothStep(.535,.65,T));
+    Shifter->SetRelativeRotation(FQuat::FindBetweenNormals(FVector::UpVector,Stick.GetSafeNormal()));
     const FVector Knob=Shifter->GetRelativeLocation()+Stick;
+    const FString Lamp=Stalled?TEXT("START"):RPM>=6750?TEXT("SHIFT"):Manual && Clutch>.65f?TEXT("CLUTCH"):TEXT("");
+    if(!ShiftLamp->Text.ToString().Equals(Lamp)) ShiftLamp->SetText(FText::FromString(Lamp));
     for(int I=0;I<2;I++)
     {
         const double S=I?1.:-1.;
-        const double Move=I?0.:Reach;
-        // Let the rim slide during tight turns instead of crossing the forearms.
-        const double Roll=FMath::Clamp(double(WheelTurn),-59.,59.);
+        const double Move=I?0.:CurrentReach;
+        // Release one hand at a time and re-grip when nearing full lock.
+        const double Degrees=FMath::Abs(WheelTurn);
+        const bool Rising=S*WheelTurn<0;
+        const double Start=Rising?66.:39.;
+        const double Slip=FMath::SmoothStep(Start,Start+26,Degrees);
+        const double Target=WheelTurn-FMath::Sign(WheelTurn)*Slip*(Rising?100.:92.);
+        GripRoll[I]=FMath::FInterpTo(GripRoll[I],float(Target),Dt,20.f);
+        const float Sliding=FMath::Min(1.f,float(FMath::Abs(Slip-PreviousSlip[I]))/FMath::Max(.001f,Dt*5));
+        GripLift[I]=FMath::FInterpTo(GripLift[I],Sliding,Dt,Sliding>0?20.f:12.f);
+        PreviousSlip[I]=float(Slip);
+        const double Roll=GripRoll[I];
+        const double Lift=GripLift[I]*(1-Move);
+        const double Open=FMath::Max(Lift,FMath::Sin(Move*PI));
         const FTransform Column=SteeringWheel->GetAttachParent()->GetRelativeTransform();
         const FVector Grip=Column.TransformPosition(Radial(S*84.+Roll,17.6));
-        const FVector P=FMath::Lerp(Grip,Knob,Move)+FVector(-5,0,4)*FMath::Sin(Move*PI);
+        const FVector P=FMath::Lerp(Grip,Knob,Move)+FVector(-3.4,-1.4,3.3)*FMath::Sin(Move*PI)+FVector(-2,S*2.7,.7)*Lift;
         auto* Hand=Gloves[I].Get();
-        Hand->SetRelativeLocationAndRotation(P,FRotator(-7-18*Move,-S*9+Move*32,Roll*.72*(1-Move)));
+        Hand->SetRelativeLocationAndRotation(P,FRotator(-6-19*Move+Lift*5,-S*8+Move*20,Roll*.74*(1-Move)-Move*22));
+        Thumbs[I]->SetRelativeRotation(FRotator(4+Open*12,-S*(Open*27+Move*12),S*(Move*21-Open*15)));
         for(int J=0;J<4;J++)
-            Fingers[I*4+J]->SetRelativeRotation(FRotator(0,S*(I?0.:Open*39.+Move*15.),0));
-        const FVector Wrist=Hand->GetRelativeTransform().TransformPosition({-6.2,S*2.6,-4.4});
-        const FVector Elbow(-3,S*23,-48);
+        {
+            const double Spread=FMath::Clamp(Open*(1.24-.12*J),0.,1.);
+            Fingers[I*4+J]->SetRelativeRotation(FRotator((1.5-J)*6*Spread,S*(Spread*27+Move*(8+J)),0));
+            Fingertips[I*4+J]->SetRelativeRotation(FRotator(0,S*(Spread*42+Move*13-2*J),0));
+        }
+        const FVector Wrist=Hand->GetRelativeTransform().TransformPosition({-8.7,S*2.8,-4.7});
+        const FVector Elbow(-3,S*(23+Move*7+Lift*2),-48+P.Z*.13+Move*4);
         Sleeves[I]->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Wrist-Elbow).ToQuat(),
             Elbow,FVector(1,1,(Wrist-Elbow).Size())));
     }

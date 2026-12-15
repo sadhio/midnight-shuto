@@ -23,6 +23,7 @@ def save():
     assert assets.save_loaded_asset(m,False)
     u.log("SHOTO_FINISH "+m.get_name())
 begin("M_Cuero")
+m.set_editor_property("used_with_nanite",True)
 uv=node(u.MaterialExpressionTextureCoordinate,-1100,0)
 scale=node(u.MaterialExpressionScalarParameter,-1100,180,parameter_name="Escala",default_value=44.)
 custom=node(u.MaterialExpressionCustom,-700,0)

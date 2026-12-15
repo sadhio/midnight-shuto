@@ -64,8 +64,8 @@ void AKitsune::ManualDrive(float Dt,float Gas,bool Brake)
     if(!bBraking && !Stalled && Engaged>0 && Throttle>0 && Ratio<1)
     {
         const float Torque=.73f+.27f*FMath::Sin(FMath::Min(Ratio,1.f)*PI);
-        const float Change=Pull[Gear+1]*Throttle*Engaged*Torque*Dt;
-        Speed=FMath::FInterpConstantTo(Speed,Gear<0?-Limit:Limit,Dt,Change/Dt);
+        const float Acceleration=Pull[Gear+1]*Throttle*Engaged*Torque;
+        Speed=FMath::FInterpConstantTo(Speed,Gear<0?-Limit:Limit,Dt,Acceleration);
     }
     Speed=FMath::FInterpConstantTo(Speed,0.f,Dt,bBraking?(Brake?1340.f:-Gas*1260.f):Drag);
 }

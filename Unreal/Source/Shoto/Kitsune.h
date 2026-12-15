@@ -54,6 +54,13 @@ private:
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Gloves;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Sleeves;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fingers;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Fingertips;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Thumbs;
+    UPROPERTY() TObjectPtr<class UTextRenderComponent> ShiftLamp;
+    float GripRoll[2]={0,0};
+    float GripLift[2]={0,0};
+    float PreviousSlip[2]={0,0};
+    float ReachStart=0, CurrentReach=0;
     float ShiftClock=1;
     FVector LeverStart=FVector::ZeroVector;
     FVector LeverEnd=FVector::ZeroVector;
