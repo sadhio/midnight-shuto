@@ -8,6 +8,7 @@ Desde la salida, sigue recto por el túnel y toma la curva a la derecha. En el p
 
 En la avenida que conecta Aoba con Kiba, busca la **K azul** del minimapa. La entrada queda en el lado norte, a mitad de camino entre los dos cruces. También puedes detenerte y pulsar **K** para ir directamente al taller. El atajo deja la caja en neutro. Sal en reversa o pulsa **T** para volver a la avenida.
 
+- **I** con el auto detenido en Aoba acerca la cámara al parabrisas. Mantén el botón derecho y mueve el ratón para girar. Usa la rueda para ajustar la distancia.
 - **U** con el Kitsune detenido cambia el acabado entre índigo, perla, ciruela, jade y titanio. Es gratuito. Se guarda cada selección con el progreso del conductor. Las partidas antiguas empiezan con índigo.
 - **O** alterna los encuadres trasero, delantero y de seguimiento. En los dos primeros, con el auto detenido dentro del taller, mantén el botón derecho y arrastra para girar la cámara. La rueda acerca o aleja la vista. También puedes girar con el stick derecho.
 - **H** oculta los indicadores y **L** conmuta los faros. Los cajones y herramientas son decorativos.
@@ -112,13 +113,13 @@ Procedencia de edificios, auto y superficies en [créditos](../assets/ATTRIBUTIO
 
 ## Carrocería del Kitsune II
 
-Matsukage_Tokyo utiliza la carrocería nueva al jugar. La galería conserva tomas históricas y los mapas anteriores conservan la malla original. Cambié la silueta por la de un cupé más anguloso, manteniendo ejes, radio de rueda y controles. El cristal exterior está tintado y es opaco. Los limpiaparabrisas exteriores están en reposo. Los de la cámara interior conservan su animación.
+Matsukage_Tokyo utiliza la carrocería nueva al jugar. La galería conserva tomas históricas y los mapas anteriores conservan la malla original. Cambié la silueta por la de un cupé más anguloso, manteniendo ejes, radio de rueda y controles. El capó baja suavemente hacia el paragolpes y las esquinas se curvan hacia los faros. Los cristales ligeramente ahumados permiten ver el volante a la derecha, las butacas y la consola. Desde fuera se muestra una versión estática del interior sin conductor. La cámara V conserva el habitáculo animado. Los limpiaparabrisas exteriores están en reposo. Los de la cámara interior conservan su animación.
 
-Para regenerar el modelo, ejecuta KitsuneBody.py con el intérprete de Python de Unreal. Escribe Saved/KitsuneII.glb y al ejecutarse dentro del editor también importa las cinco piezas en Content/Shoto/K2. CheckKitsune.py comprueba índices, normales, superficie de los triángulos y radio de rueda del GLB. K2Finishes.py genera los materiales con -AllowCommandletRendering. Los activos ya están incluidos y puedes jugar sin regenerarlos.
+Para regenerar el modelo, ejecuta KitsuneBody.py con el intérprete de Python de Unreal. Escribe Saved/KitsuneII.glb y al ejecutarse dentro del editor también importa las nueve piezas en Content/Shoto/K2. CheckKitsune.py comprueba índices, normales, superficie de los triángulos y radio de rueda del GLB. K2Finishes.py y K2Windows.py generan los materiales con -AllowCommandletRendering. Los activos ya están incluidos y puedes jugar sin regenerarlos.
 
 ## Comparar versiones
 
-Abre [Galería](Galeria.html) y elige Ciruela para comparar la geometría en el taller, Kiba para comparar la calle o Turno para comparar el Kitsune en Hikari. Mueve el control bajo la foto. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
+Abre [Galería](Galeria.html) y elige Frente para comparar la nariz del Kitsune, Cristales para mirar dentro del cupé, Ciruela para comparar la geometría en el taller, Kiba para comparar la calle o Turno para comparar el Kitsune en Hikari. Mueve el control bajo la foto. A la izquierda se muestra la versión actual completa. Al desplazarlo hacia la derecha aparece la captura anterior desde la misma cámara. El clic amplía la versión actual.
 
 Los materiales de Superficies.py están incluidos en Content/Shoto/Acabados. El asfalto usa coordenadas del mundo en centímetros para mantener la escala en curvas e intersecciones. Las zonas de agua alteran el brillo y el relieve, y se conservan al apagar las partículas de lluvia. Las vitrinas simulan estanterías con paralaje según la cámara. No contienen interiores transitables.
 
