@@ -24,12 +24,14 @@ void FShiftWork::Load(bool Test)
     if(!FFileHelper::LoadFileToString(Line,*Profile(Test))) return;
     TArray<FString> Fields;
     Line.ParseIntoArray(Fields,TEXT("|"),false);
-    if(Fields.Num()!=6 || Fields[0]!=TEXT("MS1")) return;
-    for(int I=1;I<=5;I++) if(!Fields[I].IsNumeric()) return;
+    const bool Legacy=Fields.Num()==6 && Fields[0]==TEXT("MS1");
+    if(!Legacy && (Fields.Num()!=7 || Fields[0]!=TEXT("MS2"))) return;
+    for(int I=1;I<Fields.Num();I++) if(!Fields[I].IsNumeric()) return;
     Yen=FMath::Clamp(FCString::Atoi(*Fields[1]),0,1000000000);
     XP=FMath::Clamp(FCString::Atoi(*Fields[2]),0,100000000);
     Deliveries=FMath::Clamp(FCString::Atoi(*Fields[3]),0,10000000);
     Served=FMath::Clamp(FCString::Atoi(*Fields[4]),0,10000000);
+    FinishIndex=Legacy?0:FMath::Clamp(FCString::Atoi(*Fields[6]),0,4);
     Carrying=Fields[5]==TEXT("1");
 }
 
@@ -37,7 +39,7 @@ void FShiftWork::Save(bool Test)
 {
     const FString File=Profile(Test),Tmp=File+TEXT(".tmp");
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
-    const FString Line=FString::Printf(TEXT("MS1|%d|%d|%d|%d|%d"),Yen,XP,Deliveries,Served,int(Carrying));
+    const FString Line=FString::Printf(TEXT("MS2|%d|%d|%d|%d|%d|%d"),Yen,XP,Deliveries,Served,int(Carrying),FinishIndex);
     if(!FFileHelper::SaveStringToFile(Line,*Tmp)||!IFileManager::Get().Move(*File,*Tmp,true))
     {
         Message=TEXT("No se pudo guardar el progreso");

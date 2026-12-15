@@ -107,6 +107,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> Wheels;
     UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Tail;
     UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Head;
+    void ApplyPaint();
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Lacquer;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Projectors;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> StopRings;
     UPROPERTY() TObjectPtr<class UAudioComponent> Motor;

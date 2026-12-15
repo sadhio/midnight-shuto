@@ -65,13 +65,15 @@ FVector Tokyo::Network::Nearest(FVector P) const
         if(Dist<D){D=Dist; Best=Q;}
     }
     // Extend the usable shoulder through both entries to the filling station.
+    const FVector Service(Workshop.X,FMath::Clamp(P.Y,-1780.,0.),0);
+    if((P-Service).SizeSquared()<D){Best=Service;D=(P-Service).SizeSquared();}
     FVector Bay(FMath::Clamp(P.X,6620.,12380.),FMath::Clamp(P.Y,-17965.,-17000.),0);
     return (P-Bay).SizeSquared()<D?Bay:Best;
 }
 
 void Tokyo::Network::Build(UWorld* World) const
 {
-    UMaterialInterface* Mats[15]={};
+    UMaterialInterface* Mats[20]={};
     for(TActorIterator<AStaticMeshActor> It(World);It;++It)
         for(FName Tag:It->Tags)
             if(Tag.ToString().StartsWith(TEXT("RoadMat")))
@@ -96,9 +98,10 @@ void Tokyo::Network::Build(UWorld* World) const
     Root->SetMobility(EComponentMobility::Static);
     Root->RegisterComponent();
     auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
-    UInstancedStaticMeshComponent* Groups[15]={};
-    TArray<FTransform> Blocks[15];
-    for(int I:{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14})
+    UInstancedStaticMeshComponent* Groups[20]={};
+    TArray<FTransform> Blocks[20];
+    BuildWorkshop(Root,Mats,Blocks);
+    for(int I=0;I<20;++I)
     {
         auto* G=NewObject<UInstancedStaticMeshComponent>(District);
         G->SetupAttachment(Root);
@@ -106,7 +109,7 @@ void Tokyo::Network::Build(UWorld* World) const
         G->SetStaticMesh(Cube);
         G->SetMaterial(0,Mats[I]);
         G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        G->SetCastShadow(I==0 || I==6 || I==7);
+        G->SetCastShadow(I==0 || I==6 || I==7 || I>=15);
         Groups[I]=G;
         UE_LOG(LogTemp,Display,TEXT("TOKYO_MAT %d %s"),I,*GetNameSafe(Mats[I]));
     }
@@ -186,6 +189,7 @@ void Tokyo::Network::Build(UWorld* World) const
             if(Gap(D)>1050 && (!Bend || Id%2)) Box(4,D,0,.58,Step*.53,12,1);
             for(int S:{-1,1})
             {
+                if(Id==OuterCount+1 && S<0 && FMath::Abs(At(D,0,0).X-Workshop.X)<810) continue;
                 if(Gap(D)<730 || (Id==21 && S<0 && FMath::Abs(At(D,0,0).X-Pump.X)<3540)) continue;
                 if((Id==0 && D>3350)||(Id==2 && D<920)) continue;
                 Box(5,D,465*S,.65,Step+(Bend?45:1),9,.8);
@@ -241,6 +245,7 @@ void Tokyo::Network::Build(UWorld* World) const
             for(int K=0;K<Count;++K)
             {
                 double Width=Len/Count,D=(K+.5)*Width;
+                if(Id==OuterCount+1 && S<0 && FMath::Abs(At(D,0,0).X-Workshop.X)<1750) continue;
                 if(Gap(D)<2050 || D<1200 || Len-D<1200) continue;
                 if(Id==21 && S<0 && FMath::Abs(At(D,0,0).X-Pump.X)<4200) continue;
                 int Floors=Rand.RandRange(3,11), Tint=Rand.RandRange(1,2);
@@ -461,7 +466,7 @@ void Tokyo::Network::Build(UWorld* World) const
             Glow(Pole-R*316+FVector(0,0,358),FLinearColor(.42f,.78f,1),83,1080);
         }
     }
-    for(int I=0;I<15;++I) if(Groups[I])
+    for(int I=0;I<20;++I) if(Groups[I])
     {
         Groups[I]->AddInstances(Blocks[I],false,false,false);
         Groups[I]->RegisterComponent();

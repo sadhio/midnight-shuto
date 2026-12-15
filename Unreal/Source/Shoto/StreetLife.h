@@ -13,6 +13,7 @@ struct FWalker
 
 struct FShiftWork
 {
+    int FinishIndex=0;
     int Yen=0,XP=0,Deliveries=0,Served=0;
     bool Carrying=false,Pumping=false;
     float Litres=0,MessageTime=0;

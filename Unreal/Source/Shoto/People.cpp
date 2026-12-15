@@ -114,7 +114,7 @@ void AKitsune::Populate()
         for(double Y:{-3890.,-2340.,2190.,5020.}) Add({619*S,Y,12},90,466,0);
         for(double X:{14200.,21800.,27500.}) Add({X,S*17612,12},0,1210,0);
         for(double Y:{-10000.,-4200.,3350.,9910.}) Add({18000+S*612,Y,12},90,1340,0);
-        for(double X:{21900.,26900.,32000.}) Add({X,S*614,12},0,1450,0);
+        for(double X:{21900.,26900.,32000.}) Add({S<0 && X==26900?25400.:X,S*614,12},0,X==26900?540:1450,0);
     }
     MoveWalkers(0);
     UE_LOG(LogTemp,Display,TEXT("JOBS_PEOPLE %d"),Walkers.Num());
@@ -210,6 +210,18 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots/Apagado.png")),true,false);
     if(At(30.4f))
     {
+        SetActorLocationAndRotation(Tokyo::Workshop,FRotator(0,-90,0));
+        SetView(3);
+    }
+    if(At(33)) SetView(5);
+    if(At(32.7f)||At(34.8f))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots")/
+            (TestTime<33?TEXT("Aoba.png"):TEXT("Perla.png"))),true,false);
+    if(At(35.2f))
+    {
+        FShiftWork Saved;
+        Saved.Load(true);
+        UE_LOG(LogTemp,Display,TEXT("AOBA_CHECK paint=%d cash=%d xp=%d covered=%d"),Saved.FinishIndex,Saved.Yen,Saved.XP,UnderCover());
         UE_LOG(LogTemp,Display,TEXT("JOBS_LOOP deliveries=%d yen=%d xp=%d"),Job.Deliveries,Job.Yen,Job.XP);
         GetWorld()->GetFirstPlayerController()->ConsoleCommand(TEXT("quit"));
     }

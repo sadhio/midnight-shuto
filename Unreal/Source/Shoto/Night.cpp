@@ -52,6 +52,7 @@ void AKitsune::DressCity()
     auto* Enamel=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Esmalte.M_Esmalte"));
     auto* Indigo=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Indigo.M_Indigo"));
     UMaterialInterface *Red=nullptr,*White=nullptr,*Amber=nullptr;
+    if(Indigo) Lacquer=UMaterialInstanceDynamic::Create(Indigo,this);
     for(TActorIterator<AStaticMeshActor> It(GetWorld());It;++It)
     {
         auto* Mesh=It->GetStaticMeshComponent();
@@ -69,7 +70,7 @@ void AKitsune::DressCity()
         if(It->ActorHasTag("RoadMat14")) Red=Mesh->GetMaterial(0);
         if(It->ActorHasTag("RoadMat08")) White=Mesh->GetMaterial(0);
         if(It->ActorHasTag("RoadMat04")) Amber=Mesh->GetMaterial(0);
-        if(It->ActorHasTag("RoadMat13") && Indigo) Mesh->SetMaterial(0,Indigo);
+        if(It->ActorHasTag("RoadMat13") && Lacquer) Mesh->SetMaterial(0,Lacquer);
     }
     auto Finish=[&](FLinearColor Tone){
         auto* M=UMaterialInstanceDynamic::Create(Enamel,this);
@@ -94,6 +95,7 @@ void AKitsune::DressCity()
     // Body origin is 54 cm above the road.
     for(TActorIterator<AActor> It(GetWorld());It;++It)
         if(It->ActorHasTag("KitsunePart") && It->FindComponentByClass<UTextRenderComponent>()) It->SetActorHiddenInGame(true);
+    auto* MirrorShell=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     auto* Ruby=Finish({.155f,.003f,.005f});
     auto* Alloy=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Aluminio.M_Aluminio"));
     auto* Graphite=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Shoto/Acabados/M_Grafito.M_Grafito"));
@@ -196,10 +198,12 @@ void AKitsune::DressCity()
         Part(Body,Chrome,{-29,S*87.2,23.7},{12,1,1});
         Part(Body,Black,{-14,S*71.,50},{4,3,42},{0,0,-S*29.});
         Part(Body,Chrome,{-13,S*82.,32},{125,1.2,1.1});
-        Part(Body,Black,{-50,S*86.,-2},{1,2,45},{-9,0,0});
-        Part(Body,Black,{45,S*86.,-2},{.9,2,45},{6,0,0});
-        Part(Body,Glass,{32,S*97.,42},{14,10,9},{0,-S*12.,0});
-        Part(Body,Chrome,{25,S*97.,42},{1,9,6},{0,-S*12.,0});
+        Part(Body,Graphite,{33,S*92.,38},{8,16,4},{0,S*13.,S*15.});
+        Part(Body,Graphite,{31,S*101.,42},{15,24,12})->SetStaticMesh(MirrorShell);
+        Part(Body,Chrome,{25.8,S*101.,42},{4,18,8},{0,-S*14.,0})->SetStaticMesh(MirrorShell);
+        Part(Body,Black,{0,S*99.,-31},{157,3,3});
+        Part(Body,Graphite,{-184,S*71.,-7},{3,13,4},{0,-S*10.,0});
+        Part(Body,Ruby,{-186,S*71.,-7},{2,11,2.4},{0,-S*10.,0});
         Part(Body,Amber,{75,S*97.,5},{8,2,3});
         Part(Body,Black,{0,S*91.,-25},{166,5,3});
         for(int N=0;N<3;N++) Part(Body,Black,{56.+N*4,S*89.,-6},{1.7,2,17},{-15,0,0});
@@ -348,7 +352,7 @@ void AKitsune::UpdateStreet(float Dt)
         double Z=FMath::Fmod(Seed.Z+WeatherTime*1240,1240.);
         Z=1240-Z;
         if((FMath::Abs(X)<1500 && ((Y<-6070 && Y>-8810)||FMath::Abs(Y+1200)<550||FMath::Abs(Y-8850)<500))
-            ||(FMath::Abs(X-9500)<1310 && FMath::Abs(Y+18317)<760)) Z+=705;
+            ||(FMath::Abs(X-Tokyo::Workshop.X)<780 && FMath::Abs(Y-Tokyo::Workshop.Y)<830) ||(FMath::Abs(X-9500)<1310 && FMath::Abs(Y+18317)<760)) Z+=705;
         Streaks[I].SetLocation({X,Y,Z});
     }
     Drops->BatchUpdateInstancesTransforms(0,Streaks,true,true,true);

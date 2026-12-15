@@ -132,6 +132,7 @@ void AKitsune::BeginPlay()
     {
         Populate();
         if(!JobsTest && !bServiceTest && !bCabinTest && !ManualTest && !bTour && !bTest) Job.Load(false);
+        ApplyPaint();
     }
     Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(24000);
@@ -143,11 +144,17 @@ void AKitsune::BeginPlay()
     if(bCabinTest) CheckRainSound();
 }
 
+void AKitsune::ApplyPaint()
+{
+    const FLinearColor Colors[]={{.021f,.103f,.372f},{.94f,.87f,.72f},{.35f,.039f,.078f},{.038f,.23f,.16f},{.32f,.35f,.41f}};
+    if(Lacquer) Lacquer->SetVectorParameterValue(TEXT("Tono"),Colors[Job.FinishIndex]);
+}
+
 bool AKitsune::UnderCover() const
 {
     const FVector P=GetActorLocation();
     return (FMath::Abs(P.X)<1400 && ((P.Y<-6070 && P.Y>-8810)||FMath::Abs(P.Y+1200)<550||FMath::Abs(P.Y-8850)<500))
-        || (FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
+        || Tokyo::InWorkshop(P) || (FMath::Abs(P.X-9500)<1310 && FMath::Abs(P.Y+18317)<760);
 }
 
 void AKitsune::CheckRainSound()
@@ -334,6 +341,12 @@ void AKitsune::Tick(float Dt)
     {
         Park();
         if(bTokyo && Fuel<=0) SetActorLocationAndRotation(Tokyo::Pump,FRotator::ZeroRotator);
+    }
+    if(bTokyo && Press(EKeys::K) && FMath::Abs(Speed)<1)
+    {
+        Park();
+        SetActorLocationAndRotation(Tokyo::Workshop,FRotator(0,-90,0));
+        SetView(3);
     }
     if(Press(EKeys::P)) bRain=!bRain;
     if(Press(EKeys::V)||Press(EKeys::Gamepad_FaceButton_Right)) SetView(InCabin()?SavedView:4);
@@ -532,7 +545,18 @@ void AKitsune::Tick(float Dt)
         MoveWalkers(FMath::Min(Dt,.1f));
         Job.Update(GetActorLocation(),Speed,FMath::Min(Dt,.1f),Interact,
             JobsTest||bServiceTest||bCabinTest||ManualTest||bTour||bTest);
-        if(!Job.Pumping) Service(FMath::Min(Dt,.1f),Request);
+        if(Tokyo::InWorkshop(GetActorLocation()) && Lacquer)
+        {
+            const TCHAR* Names[]={TEXT("Indigo"),TEXT("Perla"),TEXT("Ciruela"),TEXT("Jade"),TEXT("Titanio")};
+            if((Press(EKeys::U) || (JobsTest && TestTime>31 && Job.FinishIndex==0)) && FMath::Abs(Speed)<1)
+            {
+                Job.FinishIndex=(Job.FinishIndex+1)%UE_ARRAY_COUNT(Names);
+                ApplyPaint();
+                Job.Save(JobsTest||bServiceTest||bCabinTest||ManualTest||bTour||bTest);
+            }
+            Prompt=FString::Printf(TEXT("AOBA   /   U  Pintura   %s   /   O  Camara"),Names[Job.FinishIndex]);
+        }
+        else if(!Job.Pumping) Service(FMath::Min(Dt,.1f),Request);
         else Prompt=TEXT("HIKARI   /   Turno de Aki");
     }
     if(InCabin()) CockpitTick(FMath::Min(Dt,.1f));
@@ -596,6 +620,9 @@ void AShotoHUD::DrawHUD()
             auto A=Map(Road.A),B=Map(Road.B);
             DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor(.54f,.65f,.7f),4*S);
         }
+        const auto Shop=Map(Tokyo::Workshop);
+        DrawRect(FLinearColor(.15f,.53f,.92f),Shop.X-7*S,Shop.Y-7*S,14*S,15*S);
+        DrawText(TEXT("K"),FLinearColor::White,Shop.X-4*S,Shop.Y-10*S,GEngine->GetMediumFont(),S);
         const auto Pump=Map(Tokyo::Pump);
         const auto Stop=Map(Work.Destination());
         DrawRect(Gold,Stop.X-5*S,Stop.Y-5*S,10*S,10*S);
