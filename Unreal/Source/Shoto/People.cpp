@@ -233,7 +233,7 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
     {
         Manual=true;
         Clutch=1;
-        Steering=.42f;
+        Pedal=true;
         Gear=TestTime<44.45f?1:2;
     }
     if(At(44.3f) || At(44.78f))
@@ -242,7 +242,9 @@ void AKitsune::TestJobs(float Dt,bool& Interact)
         FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/
             (Gear==1?TEXT("Shots/GiroPiloto.png"):TEXT("Shots/CambioPiloto.png"))),true,false);
     }
-    if(At(45.4f))
+    if(At(46.55f))
+        FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Shots/Frenos.png")),true,false);
+    if(At(47.f))
     {
         UE_LOG(LogTemp,Display,TEXT("AOBA_FINAL paint=%d"),Job.FinishIndex);
         UE_LOG(LogTemp,Display,TEXT("JOBS_LOOP deliveries=%d yen=%d xp=%d"),Job.Deliveries,Job.Yen,Job.XP);

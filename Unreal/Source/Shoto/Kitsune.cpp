@@ -540,7 +540,11 @@ void AKitsune::Tick(float Dt)
     }
     if(ManualTest) TestManual(Dt,Gas,Brake);
     bool Interact=Press(EKeys::J)||Press(EKeys::Gamepad_RightShoulder);
-    if(JobsTest) TestJobs(FMath::Min(Dt,.1f),Interact);
+    if(JobsTest)
+    {
+        TestJobs(FMath::Min(Dt,.1f),Interact);
+        if(TestTime>=43.35f) Turn=.42f;
+    }
     if(bTokyo) UpdateStreet(FMath::Min(Dt,.1f));
     float Remaining=FMath::Min(Dt,.1f);
     while(Remaining>0)
@@ -558,12 +562,13 @@ void AKitsune::Tick(float Dt)
         {
             const TCHAR* Names[]={TEXT("Indigo"),TEXT("Perla"),TEXT("Ciruela"),TEXT("Jade"),TEXT("Titanio")};
             const bool Stopped=FMath::Abs(Speed)<1;
-            if(Stopped && (Press(EKeys::I) || (JobsTest && TestTime>=41.6f && TestTime-Dt<41.6f)))
+            if(Stopped && (Press(EKeys::I) || (JobsTest && ((TestTime>=41.6f && TestTime-Dt<41.6f) || (TestTime>=45.4f && TestTime-Dt<45.4f)))))
             {
+                const bool Wheel=View==5 && Arm->GetRelativeLocation().Z==96;
                 SetView(5);
-                Arm->TargetArmLength=231;
-                Arm->SetRelativeLocation({0,0,96});
-                Arm->SetRelativeRotation(FRotator(-10,-139,0));
+                Arm->TargetArmLength=Wheel?134:231;
+                Arm->SetRelativeLocation(Wheel?FVector(113,93,35):FVector(0,0,96));
+                Arm->SetRelativeRotation(Wheel?FRotator(-6,-108,0):FRotator(-10,-139,0));
             }
             if(Stopped && (View==3||View==5))
             {
@@ -575,7 +580,7 @@ void AKitsune::Tick(float Dt)
                 const FRotator Aim=Arm->GetRelativeRotation();
                 Arm->SetRelativeRotation(FRotator(FMath::Clamp(Aim.Pitch+DY*.18+Tilt,-27.,4.),Aim.Yaw+DX*.25+Orbit+Demo,Aim.Roll));
                 const int Zoom=int(Press(EKeys::MouseScrollDown))-int(Press(EKeys::MouseScrollUp));
-                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,229.f,520.f);
+                if(Zoom) Arm->TargetArmLength=FMath::Clamp(Arm->TargetArmLength+Zoom*24.f,Arm->GetRelativeLocation().Z==35?108.f:229.f,520.f);
             }
             const int Sample=TestTime<31?0:TestTime<35.3f?1:TestTime<37.3f?2:TestTime<39.3f?3:4;
             if((Press(EKeys::U) || (JobsTest && Job.FinishIndex<Sample)) && Stopped)
